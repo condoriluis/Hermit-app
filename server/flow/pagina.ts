@@ -227,7 +227,7 @@ export async function leerSaldo(page: Page, diag?: { dicho?: string; archivo?: s
  * de pintar — en equipos justos o con una bienvenida de por medio, el clic al menú podía no llegar nunca. Si esa
  * llamada no llega o no se entiende, se lee el menú como antes.
  */
-export async function saldoEnFlow(page: Page, diag?: { dicho?: string; archivo?: string }): Promise<Saldo | null> {
+export async function saldoEnFlow(page: Page, diag?: { dicho?: string; archivo?: string; sinSesion?: boolean }): Promise<Saldo | null> {
   const respuesta = page
     .waitForResponse(
       (r) => {
@@ -244,7 +244,18 @@ export async function saldoEnFlow(page: Page, diag?: { dicho?: string; archivo?:
   const res = await respuesta
   const saldo = res ? saldoDeRpc(await res.text().catch(() => ''), Date.now()) : null
   if (saldo) return saldo
-  return leerSaldo(page, diag)
+  const menu = await leerSaldo(page, diag)
+  if (menu) return menu
+  // Si la página quedó en el inicio público de Flow, la cuenta no entró: es sesión caída, no un fallo de lectura.
+  // Las cookies lo dicen: `SAPISID` es la de Google y `OSID` la del flujo con Flow; sin ellas el menú nunca llega.
+  if (diag) {
+    const cookies = await page.context().cookies().catch(() => [] as { name: string; domain: string }[])
+    const dominio = (d: string) => d.replace(/^\./, '')
+    const google = cookies.some((c) => c.name === 'SAPISID' && /(^|\.)google\.com$/.test(dominio(c.domain)))
+    const flujo = cookies.some((c) => /^(OSID|__Secure-OSID)$/.test(c.name) && dominio(c.domain) === 'flow.google.com')
+    diag.sinSesion = !(google && flujo)
+  }
+  return null
 }
 
 /** Entra al proyecto de Hermit en Flow; si no hay (o se borró), crea uno. Devuelve su dirección. */

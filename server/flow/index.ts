@@ -419,7 +419,7 @@ export function flow(app: string, google: Google) {
     const una = async (c: CuentaFlow) => {
       // `diag` recoge en qué paso falló la lectura y deja una captura de la página: sin eso, «Flow no mostró los
       // créditos» no dice si fue el menú, el texto o una bienvenida, y en un equipo lento no hay forma de saberlo.
-      const diag: { dicho?: string; archivo?: string } = { archivo: join(carpeta, `saldo-${c.correo.replace(/[^a-z0-9]+/gi, '_')}.png`) }
+      const diag: { dicho?: string; archivo?: string; sinSesion?: boolean } = { archivo: join(carpeta, `saldo-${c.correo.replace(/[^a-z0-9]+/gi, '_')}.png`) }
       try {
         const s = await c.enEdge(async (b) => {
           const page = await paginaFlow(b)
@@ -432,6 +432,10 @@ export function flow(app: string, google: Google) {
         if (s) {
           olvidarFallo(c.correo)
           apuntarSaldo(c.correo, s)
+        } else if (diag.sinSesion) {
+          // Flow abrió sin sesión (su página pública): la cuenta hay que reconectarla, no reintentar la lectura.
+          descansar(c.correo, 'sesion', diag.dicho)
+          fallarLectura(c.correo, 'sesion', diag.dicho)
         } else {
           // La página cargó pero no enseñó el saldo: Flow cambió su interfaz, el menú no llegó o la cuenta no entró.
           fallarLectura(c.correo, 'flow', diag.dicho)

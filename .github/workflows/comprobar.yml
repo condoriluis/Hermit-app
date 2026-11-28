@@ -38,7 +38,19 @@ jobs:
       # Las pruebas de YouTube generan videos y extraen sus fotogramas con FFmpeg.
       - name: Instalar FFmpeg en Windows
         if: runner.os == 'Windows'
-        run: choco install ffmpeg --yes --no-progress
+        run: |
+          choco install ffmpeg --yes --no-progress
+          # A veces el shim de chocolatey no queda en el PATH del siguiente paso: se busca el ffmpeg.exe real
+          # dentro del paquete y se agrega su carpeta al PATH del job.
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
+            $exe = Get-ChildItem 'C:\ProgramData\chocolatey\lib\ffmpeg' -Recurse -Filter ffmpeg.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($exe) {
+              $dir = Split-Path $exe.FullName
+              $dir | Out-File -FilePath $env:GITHUB_PATH -Append -Encoding utf8
+              $env:Path = "$dir;$env:Path"
+            }
+          }
+          ffmpeg -version | Select-Object -First 1
       - name: Instalar FFmpeg en Mac
         if: runner.os == 'macOS'
         run: brew install ffmpeg

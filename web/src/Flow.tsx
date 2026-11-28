@@ -362,7 +362,7 @@ export function FlowOpciones({ voz }: { voz: UsoVoz }) {
                 />
                 <span
                   className="muted small una-linea"
-                  title={[texto, c.descansa?.dicho, c.saldo && `Leído a las ${hora(c.saldo.leido)}.`].filter(Boolean).join(' ')}
+                  title={[texto, c.descansa?.dicho, c.errorLeer?.dicho, c.saldo && `Leído a las ${hora(c.saldo.leido)}.`].filter(Boolean).join(' ')}
                 >
                   {texto}
                 </span>

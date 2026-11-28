@@ -408,18 +408,21 @@ export function flow(app: string, google: Google) {
   const porLeerAhora = (faltan: boolean, ahora: number) =>
     (faltan ? porLeer(ahora) : cuentas()).filter((c) => (ajustes.erroresLeer?.[c.correo]?.proximo ?? 0) <= ahora)
 
-  /** Lee lo que le queda a cada cuenta (`faltan`: solo a las que hay que leer, `porLeer`), `A_LA_VEZ` a la vez. No gasta. */
+  /** Lee lo que le queda a cada cuenta (`faltan`: solo a las que hay que leer, `porLeer`), de una en una. No gasta. */
   async function leerSaldos(faltan: boolean) {
     // La que falló espera su turno (`proximo`): abrir Opciones mil veces no la vuelve a intentar antes de tiempo.
     const pendientes = porLeerAhora(faltan, Date.now())
     if (leyendo || !pendientes.length) return
     leyendo = true
     const una = async (c: CuentaFlow) => {
+      // `diag` recoge en qué paso falló la lectura: sin él, «Flow no mostró los créditos» no dice si fue el menú,
+      // el texto o el navegador, y en un equipo lento no hay forma de saberlo sin verlo.
+      const diag: { dicho?: string } = {}
       try {
         const s = await c.enEdge(async (b) => {
           const page = await paginaFlow(b)
           try {
-            return await saldoEnFlow(page)
+            return await saldoEnFlow(page, diag)
           } finally {
             await page.close().catch(() => {})
           }
@@ -429,7 +432,7 @@ export function flow(app: string, google: Google) {
           apuntarSaldo(c.correo, s)
         } else {
           // La página cargó pero no enseñó el saldo: Flow cambió su interfaz, el menú no llegó o la cuenta no entró.
-          fallarLectura(c.correo, 'flow')
+          fallarLectura(c.correo, 'flow', diag.dicho)
         }
       } catch (e) {
         const dicho = mensaje(e)
@@ -443,11 +446,9 @@ export function flow(app: string, google: Google) {
       }
     }
     try {
-      await Promise.all(
-        Array.from({ length: A_LA_VEZ }, async () => {
-          for (let c = pendientes.shift(); c; c = pendientes.shift()) await una(c)
-        })
-      )
+      // De una en una, no `A_LA_VEZ`: cada lectura abre un Edge sin ventana y en equipos justos (8 GB) dos a la vez
+      // ahogan al navegador y la página no llega a pintar el menú — la lectura falla por la espera, no por la cuenta.
+      for (const c of pendientes) await una(c)
     } finally {
       leyendo = false
     }

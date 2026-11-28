@@ -156,36 +156,54 @@ export async function ponerAportar(page: Page, quiere: boolean) {
 }
 
 /**
- * Lo que le queda a la cuenta, del menú que abre su botón arriba a la derecha («Detalles de la cuenta»), en la página que
- * esté (el inicio o un proyecto). Su renglón lleva el icono `movie_filter_auto`. `null` si no lo dice.
+ * Un intento de leer el saldo: abre el menú de la cuenta y devuelve lo que dijo. `fallo` es en qué paso se quedó si no
+ * salió; `texto`, lo que enseñó el menú cuando sí abrió (para ver por qué `saldoDe` no lo entendió).
  */
-export async function leerSaldo(page: Page): Promise<Saldo | null> {
-  try {
-    // Un banner o diálogo (p. ej. el anuncio de un modelo nuevo) puede tapar el botón de la cuenta.
-    await despejar(page)
-    await page.locator('.header-user-button').first().click({ timeout: 15_000 })
-    const suyo = page.locator('mat-icon:text-is("movie_filter_auto")').first()
-    if (!(await suyo.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
-      await cerrarDialogoUsuario(page)
-      return null
-    }
-    const texto = await suyo.evaluate((d) => {
-      let e = d as HTMLElement
-      for (let i = 0; i < 4 && e.parentElement && !/\d.*\n.*\d/.test(e.innerText); i++) e = e.parentElement
-      return e.innerText
-    })
+async function intentoSaldo(page: Page): Promise<{ saldo: Saldo | null; texto?: string; fallo?: string }> {
+  await despejar(page)
+  await page.locator('.header-user-button').first().click({ timeout: 15_000 })
+  const suyo = page.locator('mat-icon:text-is("movie_filter_auto")').first()
+  if (!(await suyo.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
     await cerrarDialogoUsuario(page)
-    return saldoDe(texto, Date.now())
-  } catch {
-    await cerrarDialogoUsuario(page).catch(() => {})
-    return null
+    return { saldo: null, fallo: 'el menú de la cuenta no llegó a abrirse' }
   }
+  const texto = await suyo.evaluate((d) => {
+    let e = d as HTMLElement
+    for (let i = 0; i < 4 && e.parentElement && !/\d.*\n.*\d/.test(e.innerText); i++) e = e.parentElement
+    return e.innerText
+  })
+  await cerrarDialogoUsuario(page)
+  return { saldo: saldoDe(texto, Date.now()), texto }
+}
+
+/**
+ * Lo que le queda a la cuenta, del menú que abre su botón arriba a la derecha («Detalles de la cuenta»), en la página que
+ * esté (el inicio o un proyecto). Su renglón lleva el icono `movie_filter_auto`. `null` si no lo dice; con `diag` queda
+ * en `dicho` en qué paso falló o qué texto no se pudo leer, para que el error diga la causa y no un «sin leer» mudo.
+ * Un menú que no abrió se intenta otra vez (un aviso o un clic tapado son pasajero); uno que abrió y no se entendió, no.
+ */
+export async function leerSaldo(page: Page, diag?: { dicho?: string }): Promise<Saldo | null> {
+  let ultimo: { saldo: Saldo | null; texto?: string; fallo?: string } = { saldo: null }
+  for (let intento = 0; intento < 2 && !ultimo.saldo; intento++) {
+    try {
+      if (intento) await page.waitForTimeout(2000)
+      const r = await intentoSaldo(page)
+      ultimo = r
+      if (r.fallo === undefined) break // el menú abrió: si no se entendió, repetir lo mismo no lo arregla
+    } catch (e) {
+      ultimo = { saldo: null, fallo: String(e instanceof Error ? e.message : e).split('\n')[0].slice(0, 160) }
+      await cerrarDialogoUsuario(page).catch(() => {})
+    }
+  }
+  if (diag && !ultimo.saldo)
+    diag.dicho = [ultimo.fallo, ultimo.texto && `menú: «${ultimo.texto.replace(/\s+/g, ' ').trim().slice(0, 140)}»`].filter(Boolean).join(' · ') || undefined
+  return ultimo.saldo
 }
 
 /** El saldo sin generar nada: en el inicio de Flow. */
-export async function saldoEnFlow(page: Page): Promise<Saldo | null> {
+export async function saldoEnFlow(page: Page, diag?: { dicho?: string }): Promise<Saldo | null> {
   await ir(page, URL_FLOW)
-  return leerSaldo(page)
+  return leerSaldo(page, diag)
 }
 
 /** Entra al proyecto de Hermit en Flow; si no hay (o se borró), crea uno. Devuelve su dirección. */

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Browser, Locator, Page } from 'playwright-core'
 import { paginaNueva } from '../chromium.ts'
-import { AVISO_FRENADA, creditosDe, esFalloDeNavegador, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe } from '../../shared/flow.ts'
+import { AVISO_FRENADA, creditosDe, esFalloDeNavegador, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, saldoDeRpc } from '../../shared/flow.ts'
 
 /**
  * Lo que se hace en la página de Google Flow. Se usan los iconos (el nombre de cada `mat-icon`), no los textos: Flow sale
@@ -83,9 +83,15 @@ export interface PedidoFlow {
 export const paginaFlow = async (b: Browser): Promise<Page> => paginaNueva(b, { ancho: ANCHO, alto: ALTO })
 
 async function ir(page: Page, url: string) {
-  await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 })
-  await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
-  if (page.url().startsWith('https://accounts.google.com/')) throw new SinEmpezar('Flow ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).', true)
+  for (let i = 0; i < 2; i++) {
+    await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60_000 })
+    await page.waitForLoadState('networkidle', { timeout: 20_000 }).catch(() => {})
+    if (page.url().startsWith('https://accounts.google.com/')) throw new SinEmpezar('Flow ya no tiene la sesión de esta cuenta de Google: vuelve a conectarla (la de la voz en Opciones → Voz; las demás, agregándola otra vez en Opciones → Google Flow).', true)
+    // En un perfil nuevo Google puede intercalar su página de consentimiento antes de Flow: se acepta y se reintenta.
+    if (!page.url().startsWith('https://consent.google.com/')) return
+    await page.getByRole('button', { name: /accept|aceptar/i }).last().click({ timeout: 10_000 }).catch(() => {})
+    await page.waitForLoadState('domcontentloaded', { timeout: 30_000 }).catch(() => {})
+  }
 }
 
 const icono = (page: Page | Locator, nombre: string) => page.locator(`button:has(mat-icon:text-is("${nombre}"))`)
@@ -161,7 +167,11 @@ export async function ponerAportar(page: Page, quiere: boolean) {
  */
 async function intentoSaldo(page: Page): Promise<{ saldo: Saldo | null; texto?: string; fallo?: string }> {
   await despejar(page)
-  await page.locator('.header-user-button').first().click({ timeout: 15_000 })
+  // En equipos justos la página tarda en pintar el botón: se espera a que exista antes de clicar, así el error dice
+  // si nunca llegó a aparecer o si estaba y no se pudo clicar.
+  const boton = page.locator('.header-user-button').first()
+  await boton.waitFor({ state: 'visible', timeout: 30_000 })
+  await boton.click({ timeout: 15_000 })
   const suyo = page.locator('mat-icon:text-is("movie_filter_auto")').first()
   if (!(await suyo.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
     await cerrarDialogoUsuario(page)
@@ -182,7 +192,7 @@ async function intentoSaldo(page: Page): Promise<{ saldo: Saldo | null; texto?: 
  * en `dicho` en qué paso falló o qué texto no se pudo leer, para que el error diga la causa y no un «sin leer» mudo.
  * Un menú que no abrió se intenta otra vez (un aviso o un clic tapado son pasajero); uno que abrió y no se entendió, no.
  */
-export async function leerSaldo(page: Page, diag?: { dicho?: string }): Promise<Saldo | null> {
+export async function leerSaldo(page: Page, diag?: { dicho?: string; archivo?: string }): Promise<Saldo | null> {
   let ultimo: { saldo: Saldo | null; texto?: string; fallo?: string } = { saldo: null }
   for (let intento = 0; intento < 2 && !ultimo.saldo; intento++) {
     try {
@@ -195,14 +205,45 @@ export async function leerSaldo(page: Page, diag?: { dicho?: string }): Promise<
       await cerrarDialogoUsuario(page).catch(() => {})
     }
   }
-  if (diag && !ultimo.saldo)
-    diag.dicho = [ultimo.fallo, ultimo.texto && `menú: «${ultimo.texto.replace(/\s+/g, ' ').trim().slice(0, 140)}»`].filter(Boolean).join(' · ') || undefined
+  if (diag && !ultimo.saldo) {
+    // Qué se veía al fallar: el texto de la página dice si fue una bienvenida de Flow, un error o una página en blanco,
+    // y la captura lo enseña tal cual. Sin esto, «sin leer» no distingue una laptop lenta de una página distinta.
+    const partes = [ultimo.fallo]
+    const pantalla = await page.evaluate(() => (document.body?.innerText ?? '').replace(/\s+/g, ' ').trim().slice(0, 140)).catch(() => '')
+    if (pantalla) partes.push(`pantalla: «${pantalla}»`)
+    if (ultimo.texto) partes.push(`menú: «${ultimo.texto.replace(/\s+/g, ' ').trim().slice(0, 140)}»`)
+    if (diag.archivo) {
+      await page.screenshot({ path: diag.archivo }).catch(() => {})
+      partes.push(`captura: ${diag.archivo}`)
+    }
+    diag.dicho = partes.filter(Boolean).join(' · ').slice(0, 290) || undefined
+  }
   return ultimo.saldo
 }
 
-/** El saldo sin generar nada: en el inicio de Flow. */
-export async function saldoEnFlow(page: Page, diag?: { dicho?: string }): Promise<Saldo | null> {
+/**
+ * El saldo sin generar nada: en el inicio de Flow. Primero se lee la respuesta `nzlxg` que la propia página pide al
+ * cargar (`saldoDeRpc`): es la fuente de verdad y no depende del menú, del idioma ni de que la pantalla haya terminado
+ * de pintar — en equipos justos o con una bienvenida de por medio, el clic al menú podía no llegar nunca. Si esa
+ * llamada no llega o no se entiende, se lee el menú como antes.
+ */
+export async function saldoEnFlow(page: Page, diag?: { dicho?: string; archivo?: string }): Promise<Saldo | null> {
+  const respuesta = page
+    .waitForResponse(
+      (r) => {
+        try {
+          return (new URL(r.url()).searchParams.get('rpcids') ?? '').split(',').includes('nzlxg')
+        } catch {
+          return false
+        }
+      },
+      { timeout: 45_000 }
+    )
+    .catch(() => null)
   await ir(page, URL_FLOW)
+  const res = await respuesta
+  const saldo = res ? saldoDeRpc(await res.text().catch(() => ''), Date.now()) : null
+  if (saldo) return saldo
   return leerSaldo(page, diag)
 }
 

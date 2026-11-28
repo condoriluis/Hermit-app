@@ -406,7 +406,9 @@ export function flow(app: string, google: Google) {
 
   /** Las cuentas que toca leer ahora (`faltan`: solo las que hay que leer): sin las que esperan su reintento. */
   const porLeerAhora = (faltan: boolean, ahora: number) =>
-    (faltan ? porLeer(ahora) : cuentas()).filter((c) => (ajustes.erroresLeer?.[c.correo]?.proximo ?? 0) <= ahora)
+    // La espera de reintento (`proximo`) solo frena la lectura automática: «Actualizar créditos» es una orden del
+    // usuario y relee todas ahora, también las que estaban castigadas por fallos seguidos.
+    (faltan ? porLeer(ahora) : cuentas()).filter((c) => !faltan || (ajustes.erroresLeer?.[c.correo]?.proximo ?? 0) <= ahora)
 
   /** Lee lo que le queda a cada cuenta (`faltan`: solo a las que hay que leer, `porLeer`), de una en una. No gasta. */
   async function leerSaldos(faltan: boolean) {
@@ -415,9 +417,9 @@ export function flow(app: string, google: Google) {
     if (leyendo || !pendientes.length) return
     leyendo = true
     const una = async (c: CuentaFlow) => {
-      // `diag` recoge en qué paso falló la lectura: sin él, «Flow no mostró los créditos» no dice si fue el menú,
-      // el texto o el navegador, y en un equipo lento no hay forma de saberlo sin verlo.
-      const diag: { dicho?: string } = {}
+      // `diag` recoge en qué paso falló la lectura y deja una captura de la página: sin eso, «Flow no mostró los
+      // créditos» no dice si fue el menú, el texto o una bienvenida, y en un equipo lento no hay forma de saberlo.
+      const diag: { dicho?: string; archivo?: string } = { archivo: join(carpeta, `saldo-${c.correo.replace(/[^a-z0-9]+/gi, '_')}.png`) }
       try {
         const s = await c.enEdge(async (b) => {
           const page = await paginaFlow(b)

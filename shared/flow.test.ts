@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { A_LA_VEZ, creditosDe, descansoNuevo, elegirCuenta, esFalloDeNavegador, esRechazoDeContenido, espacioEntrePedidos, gastoDeRechazo, IMAGEN_CHATGPT, imagenPosible, lineaClips, lineaImagenes, motivoDeDescanso, notaPagina, RECHAZOS_PARA_BLOQUEAR, RECUERDA_RECHAZO, saldoDe, saldoVigente, tipoDeArchivo, type UsoCuenta } from './flow.ts'
+import { A_LA_VEZ, creditosDe, descansoNuevo, elegirCuenta, esFalloDeNavegador, esRechazoDeContenido, espacioEntrePedidos, gastoDeRechazo, IMAGEN_CHATGPT, imagenPosible, lineaClips, lineaImagenes, motivoDeDescanso, notaPagina, RECHAZOS_PARA_BLOQUEAR, RECUERDA_RECHAZO, saldoDe, saldoDeRpc, saldoVigente, tipoDeArchivo, type UsoCuenta } from './flow.ts'
 
 test('cada pedido va a la cuenta libre que lleva más sin generar', () => {
   const cuentas: UsoCuenta[] = [
@@ -112,6 +112,19 @@ test('lo que le queda a una cuenta se lee de su menú, con la hora en que se ren
   // Sin gastar aún, Flow dice la hora de ahora: no es cuándo se renuevan.
   assert.deepEqual(saldoDe('50 puntos de Google Flow\nLos puntos se actualizan a diario a las 15:00', ahora), { creditos: 50 })
   assert.equal(saldoDe('Créditos de Google Flow', ahora), null)
+})
+
+test('el saldo también viene en la llamada nzlxg que Flow hace al cargar, sin mirar el menú', () => {
+  const ahora = new Date(2026, 10, 28, 12, 0).getTime()
+  // El cuerpo real de la respuesta (batchexecute): `)]}'`, su largo y el sobre con el JSON dentro de un string.
+  const cuerpo = `)}]'\n\n145\n[["wrb.fr","nzlxg","[50,3,8,1,null,50,[1795909022,824772000]]",null,null,null,"generic"],["di",239],["af.httprm",239,"2895899698145943141",41]]\n25\n[["e",4,null,null,181]]`
+  assert.deepEqual(saldoDeRpc(cuerpo, ahora), { creditos: 50, renueva: 1795909022824 })
+  // Sin el RPC o con otro contenido: null, y quien llama cae al menú.
+  assert.equal(saldoDeRpc(')]}\'\n\n[["wrb.fr","otro","[1]",null,null,null,"generic"]]', ahora), null)
+  assert.equal(saldoDeRpc('', ahora), null)
+  // Una renovación ya pasada no se reporta: el saldo vale hasta la próxima lectura.
+  const pasado = `[["wrb.fr","nzlxg","[50,3,8,1,null,50,[1000,0]]",null,null,null,"generic"]]`
+  assert.deepEqual(saldoDeRpc(pasado, ahora), { creditos: 50 })
 })
 
 test('pasada la hora de renovación el saldo no vale: cuenta su piso (lo más que se le vio), nunca cero', () => {

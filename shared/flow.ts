@@ -129,6 +129,34 @@ export function saldoDe(texto: string, ahora: number): Saldo | null {
   return falta < HOLGURA || falta > 24 * 60 * 60_000 - HOLGURA ? { creditos } : { creditos, renueva: d.getTime() }
 }
 
+/**
+ * El saldo que Flow pide al cargar la página (`batchexecute`, rpcid `nzlxg`), visto el 28 de noviembre de 2026. La
+ * respuesta empieza con `)]}'` y trae el sobre `[["wrb.fr","nzlxg","<json>",...]]`, donde `<json>` es un array como
+ * `[50,3,8,1,null,50,[1795909022,824772000]]`: el número antes del último par son los créditos que quedan y el par
+ * `[segundos, nanosegundos]` es cuándo se renuevan. Leerla no depende del menú, del idioma ni de que la página haya
+ * terminado de pintar: es la misma fuente que usa el propio Flow. `null` si la respuesta no se entiende.
+ */
+export function saldoDeRpc(cuerpo: string, ahora: number): Saldo | null {
+  const m = /"nzlxg","((?:[^"\\]|\\.)*)"/.exec(cuerpo)
+  if (!m) return null
+  let datos: unknown
+  try {
+    datos = JSON.parse(JSON.parse(`"${m[1]}"`))
+  } catch {
+    return null
+  }
+  if (!Array.isArray(datos)) return null
+  const creditos = datos.at(-2)
+  if (typeof creditos !== 'number' || !Number.isFinite(creditos) || creditos < 0) return null
+  const saldo: Saldo = { creditos }
+  const par = datos.at(-1)
+  if (Array.isArray(par) && typeof par[0] === 'number') {
+    const ms = par[0] * 1000 + Math.floor((typeof par[1] === 'number' ? par[1] : 0) / 1e6)
+    if (ms > ahora) saldo.renueva = ms
+  }
+  return saldo
+}
+
 /** Lo menos que cuesta un video (Omni 1.1 Flash en 360p): con menos, la cuenta no hace ninguno hasta que se renueve. */
 export const VIDEO_MAS_BARATO = 6
 

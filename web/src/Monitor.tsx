@@ -1,4 +1,4 @@
-import { type ReactNode, useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react'
 import type { Avance, Card } from '../../shared/types'
 import type { Pasos } from './Etapas'
 import { Icono } from './Iconos'
@@ -339,9 +339,119 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
   const ratio = info?.ancho && info.alto ? info.ancho / info.alto : (vertical ?? render?.vertical) ? 9 / 16 : 16 / 9
   const armando = modo === 'vivo' && (!!m.marcos.nuevo || !!m.motor?.armando)
   const errorMotor = m.motor?.error
+
+  // La ventana flotante (como la de CapCut): el mismo marco cubriendo la columna del chat, de su misma altura, para
+  // ver el video grande en pantallas chicas. Es el mismo nodo en el DOM — solo cambia su CSS— así que el video en
+  // vivo sigue sonando y en el mismo segundo.
+  const [flotante, setFlotante] = useState(false)
+  const [cajaFlotante, setCajaFlotante] = useState<{ x: number; y: number; w: number; h: number }>()
+  // El desplazamiento que el usuario le da a la ventana al arrastrarla (se suma a su caja; al cerrar se olvida).
+  const [desplaz, setDesplaz] = useState<{ x: number; y: number }>()
+  const arrastre = useRef<{ px: number; py: number; x: number; y: number } | null>(null)
+  const marcoFlotante = useRef<HTMLDivElement>(null)
+
+  function cerrarFlote() {
+    setFlotante(false)
+    setCajaFlotante(undefined)
+    setDesplaz(undefined)
+  }
+
+  // Arrastrar desde el asa de la barra: `setPointerCapture` hace que el movimiento siga llegando al botón aunque el
+  // puntero pase sobre el iframe del video (que se tragaría los eventos). La ventana nunca sale de la pantalla.
+  function moverVentana(e: React.PointerEvent<HTMLButtonElement>) {
+    const caja = cajaFlotante
+    if (!caja) return
+    e.preventDefault()
+    arrastre.current = { px: e.clientX, py: e.clientY, x: caja.x + (desplaz?.x ?? 0), y: caja.y + (desplaz?.y ?? 0) }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  function arrastrarVentana(e: React.PointerEvent<HTMLButtonElement>) {
+    const a = arrastre.current
+    const caja = cajaFlotante
+    if (!a || !caja) return
+    let x = Math.min(Math.max(a.x + e.clientX - a.px, 0), innerWidth - caja.w)
+    let y = Math.min(Math.max(a.y + e.clientY - a.py, 0), innerHeight - caja.h)
+    // Imán: cerca de su sitio (la columna derecha, donde abre) la ventana tira hacia él; dentro de la zona se pega
+    // exacta, como un panel acoplado. Lejos, se mueve libre por toda la pantalla.
+    const dx = caja.x - x
+    const dy = caja.y - y
+    if (Math.abs(dx) < 28 && Math.abs(dy) < 28) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) {
+        x = caja.x
+        y = caja.y
+      } else {
+        x += dx * 0.4
+        y += dy * 0.4
+      }
+    }
+    setDesplaz({ x: x - caja.x, y: y - caja.y })
+  }
+  function soltarVentana() {
+    arrastre.current = null
+  }
+
+  // Mientras flota, el chat colapsa del todo (clase en el `.session`) y la ventana abre a su derecha con su propio
+  // ancho: vertical sale angosto según el alto, horizontal ancho. `useLayoutEffect`: colapsa en el mismo frame en
+  // que aparece la ventana, sin que el chat se vea un instante.
+  useLayoutEffect(() => {
+    const sesion = marcoFlotante.current?.closest('.session')
+    if (!flotante || !sesion) return
+    sesion.classList.add('video-flotando')
+    return () => sesion.classList.remove('video-flotando')
+  }, [flotante])
+
+  // Su caja es la franja derecha de altura completa: la misma que ocupaba el chat, de la fila de fases al fondo del
+  // estudio — siempre igual, no depende del chat. El ancho sale solo de la proporción real del video en el alto que
+  // le queda al escenario tras el transporte y el relleno; si pide más ancho que la pantalla, se topa y el monitor
+  // se letterboxea dentro — el alto nunca se sacrifica.
+  // `useLayoutEffect`: se mide antes de pintar, sin flash. Todo acotado y sin repintar si la caja no cambió.
+  useLayoutEffect(() => {
+    if (!flotante) return
+    const calcular = () => {
+      const sesion = marcoFlotante.current?.closest('.session')
+      const s = sesion?.getBoundingClientRect()
+      if (!s || s.height < 140) return setCajaFlotante(undefined)
+      // El alto es el de la columna del chat completa: incluye la franja de la fila de fases (donde el chat también
+      // llegaba) y baja hasta el fondo del estudio.
+      const fases = sesion?.querySelector('.estudio-fases')?.getBoundingClientRect()
+      const arriba = fases && fases.height ? fases.top : s.top
+      const alto = s.bottom - arriba
+      if (alto < 140) return setCajaFlotante(undefined)
+      // Pegada al borde derecho y de todo el alto de la columna del chat: arranca a la par de las fases y baja al
+      // fondo, sin que se vea nada debajo. Si el ancho que pide la proporción pasa de la pantalla, se topa y el
+      // monitor se letterboxea dentro — el alto nunca se sacrifica.
+      const derecha = s.right
+      const chrome = 48
+      // La proporción real, acotada a lo que puede ser un video (de 2.4:1 a 5:2 en vertical u horizontal): con una
+      // extraña no se arma una caja desbordada.
+      const r = Math.min(Math.max(ratio, 0.4), 2.4)
+      const maxW = innerWidth - 16
+      const w = Math.min(Math.max((alto - chrome) * r + 16, 220), maxW)
+      const h = alto
+      const x = Math.max(derecha - w, 8)
+      const y = arriba
+      setCajaFlotante((c) => (c && c.x === x && c.y === y && c.w === w && c.h === h ? c : { x, y, w, h }))
+    }
+    calcular()
+    // La caja depende del estudio entero (su alto y el de las fases).
+    const sesion = marcoFlotante.current?.closest('.session')
+    const observador = sesion ? new ResizeObserver(calcular) : undefined
+    if (sesion && observador) observador.observe(sesion)
+    addEventListener('resize', calcular)
+    return () => {
+      observador?.disconnect()
+      removeEventListener('resize', calcular)
+    }
+  }, [flotante, ratio])
+
   return (
     <section className="estudio-centro estudio-video" style={m.visible ? undefined : { display: 'none' }} aria-label={label}>
-      <div className="escenario">
+      <div
+        ref={marcoFlotante}
+        className={`monitor-marco${flotante ? ' flotante' : ''}`}
+        style={flotante && cajaFlotante ? { left: cajaFlotante.x + (desplaz?.x ?? 0), top: cajaFlotante.y + (desplaz?.y ?? 0), width: cajaFlotante.w, height: cajaFlotante.h } : undefined}
+      >
+        <div className="escenario">
         <div className="monitor-caja">
           <div className="monitor" style={{ '--ratio': ratio } as React.CSSProperties} onClick={modo === 'render' ? m.toggle : undefined}>
             {render && <video key={render.ruta} ref={m.video} src={`/api/sessions/${m.sessionId}/archivo?ruta=${encodeURIComponent(render.ruta)}&t=${Math.round(render.t)}`} preload="metadata" hidden={modo !== 'render'} {...m.eventos} />}
@@ -387,6 +497,24 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
         </div>
       )}
       <div className="transporte">
+        {/* Flotando va primero: la barra se desplaza en horizontal y al final quedaría escondido; así siempre se ve para cerrar. */}
+        {flotante && (
+          <button className="transporte-boton on" title="Devolver el video a su lugar" onClick={cerrarFlote}>
+            <Icono de="flotante" />
+          </button>
+        )}
+        {flotante && (
+          <button
+            className="transporte-boton transporte-mover"
+            title="Arrastrar la ventana"
+            onPointerDown={moverVentana}
+            onPointerMove={arrastrarVentana}
+            onPointerUp={soltarVentana}
+            onPointerCancel={soltarVentana}
+          >
+            <Icono de="mover" />
+          </button>
+        )}
         <button className="transporte-boton" disabled={!antes} title="Escena anterior" onClick={antes}>
           <Icono de="atras" />
         </button>
@@ -435,7 +563,18 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
             </button>
           ))}
         </div>
+        {!flotante && (
+          <button className="transporte-boton" title="Ver el video en grande sobre la columna del chat" onClick={() => setFlotante(true)}>
+            <Icono de="flotante" />
+          </button>
+        )}
       </div>
+      </div>
+      {flotante && (
+        <button type="button" className="monitor-hueco" onClick={cerrarFlote}>
+          El video está en la ventana flotante · tócalo para devolverlo
+        </button>
+      )}
     </section>
   )
 }

@@ -1,1 +1,1 @@
-Hermit 0.6.9: Facebook ya está en los lives de «Clips en vivo» y los agentes conectan solos en PCs nuevas
+Hermit 0.7.0: el video flota en grande sobre el chat —se arrastra a cualquier lado y el imán la acopla en su columna— y Flow pide reconectar cuando falta sesión

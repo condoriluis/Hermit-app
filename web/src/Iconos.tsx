@@ -40,6 +40,7 @@ const TRAZOS = {
   acercar: ['M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', 'm21 21-4.3-4.3', 'M11 8v6', 'M8 11h6'],
   alejar: ['M11 3a8 8 0 1 0 0 16 8 8 0 0 0 0-16z', 'm21 21-4.3-4.3', 'M8 11h6'],
   ajustar: ['m18 8 4 4-4 4', 'M2 12h20', 'm6 8-4 4 4 4'],
+  flotante: ['M4 3h16a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M13 12h6a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2z'],
   // Lo elegido en el video para pedir un cambio: un elemento del cuadro, una escena o un tramo.
   mira: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z', 'M22 12h-4', 'M6 12H2', 'M12 6V2', 'M12 22v-4'],
   // El radar de noticias, en Opciones.
@@ -93,6 +94,8 @@ const TRAZOS = {
   anterior: ['m15 18-6-6 6-6'],
   siguiente: ['m9 18 6-6-6-6'],
   girar: ['M3 12a9 3 0 0 0 18 0', 'M3 12a9 3 0 0 1 15.5-2.1', 'm16 7 2.5 2.9-3.3 1.6'],
+  // El asa para arrastrar la ventana flotante del video (las flechas de «mover» de Lucide).
+  mover: ['M5 9l-3 3 3 3', 'M9 5l3-3 3 3', 'M15 19l-3 3-3-3', 'M19 9l3 3-3 3', 'M2 12h20', 'M12 2v20'],
 }
 
 export type NombreIcono = keyof typeof TRAZOS

@@ -159,7 +159,7 @@ export function VozOpciones({ voz }: { voz: UsoVoz }) {
             <span>
               {e?.cuenta
                 ? `Gemini 3.8 Flash TTS · ${e.voces.length} voces en el menú Voz${e.enFila ? ` · generando ${e.enFila}` : ''}`
-                : `Genera la voz de tus videos con Gemini 3.8 Flash TTS, gratis, con tu cuenta de Google. Entras una vez, en ${e?.navegador ?? 'Edge'}.`}
+                : `Genera la voz de tus videos con Gemini 3.8 Flash TTS, gratis, con tu cuenta de Google. Entras una vez, en ${e?.navegador ?? 'Edge'}; la misma cuenta sirve para las imágenes de Gemini.`}
             </span>
           </div>
           {e?.conectando ? (

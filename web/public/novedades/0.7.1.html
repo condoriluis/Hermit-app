@@ -1,17 +1,17 @@
 <!doctype html>
 <!--
-  La guía de lo nuevo de la 0.6.5: sale una vez al abrir Hermit después de actualizar (web/src/Novedades.tsx, en un
+  La guía de la 0.7.1: sale una vez al abrir Hermit después de actualizar (web/src/Novedades.tsx, en un
   iframe), y también se abre sola en un navegador. Una página suelta, sin dependencias: el logo (web/public/icon.svg)
-  va adentro, en #cara. Cinco escenas (el concierto, tres novedades y el final, que es el mismo concierto); cada una
-  tiene su guion en `guiones`, y «Siguiente», las flechas o deslizar pasan de una a otra. Con ?escena=N abre directo
-  en una. Para la de otra versión: cambia sus escenas 1 a 3, el número (título, cabecera y el del escenario de la
-  escena 0; la pantalla del final lo toma del título) y el texto de la despedida.
+  va adentro, en #cara. Cinco escenas (el concierto, tres novedades y el final, que es el mismo concierto); cada
+  una tiene su guion en `guiones`, y «Siguiente», las flechas o deslizar pasan de una a otra. Con ?escena=N abre
+  directo en una. Para la de otra versión: cambia sus escenas 1 a 3, el número (título, cabecera y el del escenario
+  de la escena 0; la pantalla del final lo toma del título) y el texto de la despedida.
 -->
 <html lang="es">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hermit 0.6.5</title>
+<title>Hermit 0.7.1</title>
 <style>
   /* Paleta de Hermit (web/src/tokens.css). */
   :root {
@@ -90,6 +90,8 @@
     <symbol id="i-pincel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m14.6 12.4 8.5-8.5a2.1 2.1 0 0 0-3-3l-8.5 8.5"/><path d="M16 16 7.5 7.5"/><path d="M9 15l-4 4"/></symbol>
     <symbol id="i-musica" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
     <symbol id="i-cubo" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/></symbol>
+    <symbol id="i-mover" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9l-3 3 3 3"/><path d="M9 5l3-3 3 3"/><path d="M15 19l-3 3-3-3"/><path d="M19 9l3 3-3 3"/><path d="M2 12h20"/><path d="M12 2v20"/></symbol>
 
     <!-- El cangrejo de Hermit (web/public/icon.svg), en sus coordenadas de 520 -->
     <g id="cara">
@@ -120,7 +122,7 @@
   <!-- Cabecera de la guía -->
   <g id="cabecera" opacity="0">
     <g transform="translate(90 50) scale(.15)"><use href="#cara"/></g>
-    <text x="180" y="112" font-size="46" font-weight="800" fill="#e8edf2">Lo nuevo de la <tspan fill="#2dd4bf">0.6.5</tspan></text>
+    <text x="180" y="112" font-size="46" font-weight="800" fill="#e8edf2">Lo nuevo de la <tspan fill="#2dd4bf">0.7.1</tspan></text>
     <g id="barras"></g>
   </g>
 
@@ -130,106 +132,136 @@
     <rect class="destello" width="1080" height="1080" fill="#5eead4" opacity="0"/>
     <g class="titulo"><text class="partir-letras" x="540" y="700" text-anchor="middle" font-size="64" font-weight="800" fill="#e8edf2" letter-spacing="1">Ya salió Hermit</text></g>
     <g class="version-neon" style="transform-box: view-box; transform-origin: 540px 810px">
-      <text class="neon-glow" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="none" stroke="#5eead4" stroke-width="44" stroke-opacity=".22" stroke-linejoin="round">0.6.5</text>
-      <text class="partir-letras" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="#e8edf2" stroke="#2dd4bf" stroke-width="16" stroke-linejoin="round" paint-order="stroke">0.6.5</text>
+      <text class="neon-glow" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="none" stroke="#5eead4" stroke-width="44" stroke-opacity=".22" stroke-linejoin="round">0.7.1</text>
+      <text class="partir-letras" x="540" y="880" text-anchor="middle" font-size="210" font-weight="900" fill="#e8edf2" stroke="#2dd4bf" stroke-width="16" stroke-linejoin="round" paint-order="stroke">0.7.1</text>
     </g>
     <g class="publico"></g>
   </g></g>
 
-  <!-- 1 · El sonido por pistas: voz, música y efectos en la línea de tiempo -->
+  <!-- 1 · Gemini: el menú «Imágenes» del compositor ofrece Gemini, gratis -->
   <g class="escena" id="e1"><g class="cuerpo">
     <use href="#panel"/>
     <g clip-path="url(#clipPanel)">
       <g class="barras-lado">
-        <rect x="320" y="214" width="640" height="412" rx="20" fill="#181d24" stroke="#232a33" stroke-width="2"/>
-        <use href="#i-musica" x="344" y="238" width="26" height="26" style="color:#e8edf2"/>
-        <text x="382" y="260" font-size="23" font-weight="800" fill="#e8edf2">Línea de tiempo</text>
-        <text x="350" y="302" font-size="13" font-weight="700" fill="#8b97a5">AUDIO · CADA EFECTO EN SU GOLPE</text>
-        <!-- Las tres pistas: sus barras las arma construir, en .voz .musica .fx -->
-        <g class="pista voz">
-          <text x="350" y="356" font-size="14" font-weight="800" fill="#2dd4bf">Voz</text>
-          <rect x="430" y="336" width="470" height="36" rx="10" fill="#12161b" stroke="#232a33" stroke-width="2"/>
-          <g class="onda"></g>
+        <rect x="120" y="214" width="840" height="412" rx="20" fill="#181d24" stroke="#232a33" stroke-width="2"/>
+        <use href="#i-pincel" x="144" y="238" width="26" height="26" style="color:#e8edf2"/>
+        <text x="182" y="260" font-size="23" font-weight="800" fill="#e8edf2">Generar imagen</text>
+        <text x="150" y="298" font-size="13" font-weight="700" fill="#8b97a5">El menú «Imágenes» del compositor</text>
+        <g class="menu-op">
+          <rect x="150" y="322" width="400" height="46" rx="12" fill="#12161b" stroke="#232a33" stroke-width="2"/>
+          <text x="174" y="352" font-size="20" font-weight="700" fill="#8b97a5">ChatGPT</text>
         </g>
-        <g class="pista musica">
-          <text x="350" y="416" font-size="14" font-weight="800" fill="#5eead4">Música</text>
-          <rect x="430" y="396" width="470" height="36" rx="10" fill="#12161b" stroke="#232a33" stroke-width="2"/>
-          <g class="onda"></g>
+        <g class="menu-op">
+          <rect class="gemini-borde" x="150" y="384" width="400" height="46" rx="12" fill="#12161b" stroke="#232a33" stroke-width="2"/>
+          <text x="174" y="414" font-size="20" font-weight="800" fill="#e8edf2">Gemini</text>
+          <g class="gemini-tic" opacity="0">
+            <circle cx="522" cy="407" r="14" fill="#2dd4bf"/>
+            <use href="#i-palomita" x="514" y="399" width="16" height="16" style="color:#04201c"/>
+          </g>
+          <text x="540" y="414" font-size="14" font-weight="700" fill="#2dd4bf">gratis</text>
         </g>
-        <g class="pista fx">
-          <text x="350" y="476" font-size="14" font-weight="800" fill="#fbbf24">Efectos</text>
-          <rect x="430" y="456" width="470" height="36" rx="10" fill="#12161b" stroke="#232a33" stroke-width="2"/>
-          <g class="onda"></g>
+        <g class="menu-op">
+          <rect x="150" y="446" width="400" height="46" rx="12" fill="#12161b" stroke="#232a33" stroke-width="2"/>
+          <text x="174" y="476" font-size="20" font-weight="700" fill="#8b97a5">Nano Banana 2.1</text>
         </g>
-        <!-- El cursor que recorre las pistas -->
-        <rect class="playhead" x="430" y="330" width="4" height="170" rx="2" fill="#e8edf2" opacity=".85"/>
-        <!-- Abajo: la plantilla propia de cada estilo -->
-        <text x="350" y="560" font-size="13" font-weight="700" fill="#8b97a5">PLANTILLA</text>
-        <g class="plantillas">
-          <rect class="tpl" x="430" y="574" width="104" height="30" rx="9" fill="#12161b" stroke="#232a33" stroke-width="1.5"/>
-          <rect class="tpl" x="544" y="574" width="104" height="30" rx="9" fill="#12161b" stroke="#232a33" stroke-width="1.5"/>
-          <rect class="tpl" x="658" y="574" width="104" height="30" rx="9" fill="#12161b" stroke="#232a33" stroke-width="1.5"/>
-          <rect class="tpl" x="772" y="574" width="104" height="30" rx="9" fill="#12161b" stroke="#232a33" stroke-width="1.5"/>
+        <text x="150" y="540" font-size="14" font-weight="600" fill="#8b97a5">gemini.google.com, con tus cuentas de Google.</text>
+        <text x="150" y="566" font-size="14" font-weight="600" fill="#8b97a5">Sin gastar créditos de Flow.</text>
+        <g class="img-preview">
+          <rect x="620" y="300" width="290" height="290" rx="16" fill="#0b0e11" stroke="#2dd4bf" stroke-width="3"/>
+          <rect x="634" y="314" width="262" height="200" rx="10" fill="#0e2a33"/>
+          <circle cx="726" cy="392" r="34" fill="#fbbf24"/>
+          <path d="M634 514 L700 430 L742 478 L782 436 L896 514 Z" fill="#2dd4bf" fill-opacity=".55"/>
+          <rect x="634" y="514" width="262" height="62" rx="10" fill="#181d24"/>
+          <rect x="650" y="534" width="120" height="10" rx="5" fill="#232a33"/>
+          <rect x="650" y="552" width="80" height="10" rx="5" fill="#232a33"/>
         </g>
-        <text class="tpl-mas" x="904" y="594" text-anchor="end" font-size="16" font-weight="800" fill="#2dd4bf">+10</text>
       </g>
     </g>
-    <g class="kicker"><use href="#i-musica" x="150" y="693" width="32" height="32" style="color:#2dd4bf"/><text x="194" y="720" font-size="30" font-weight="800" fill="#2dd4bf" letter-spacing="4">SONIDO POR PISTAS</text></g>
-    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#e8edf2">Cada estilo, su sonido</text>
-    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#8b97a5">Voz, música y cada efecto llegan por separado</text></g>
-    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#8b97a5">a la línea de tiempo y al monitor.</text></g>
+    <g class="kicker"><use href="#i-pincel" x="150" y="693" width="32" height="32" style="color:#2dd4bf"/><text x="194" y="720" font-size="30" font-weight="800" fill="#2dd4bf" letter-spacing="4">IMÁGENES</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#e8edf2">Imágenes con Gemini, gratis</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#8b97a5">El menú Imágenes suma Gemini a ChatGPT y Nano Banana:</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#8b97a5">gratis, con tu cuenta de Google y sin gastar créditos.</text></g>
   </g></g>
 
-  <!-- 2 · Modelos 3D: el visor rehecho y la categoría naturaleza -->
+  <!-- 2 · Las cards de estilo con su imagen de muestra -->
   <g class="escena" id="e2"><g class="cuerpo">
     <use href="#panel"/>
     <g clip-path="url(#clipPanel)">
       <g class="barras-lado">
-        <rect x="320" y="214" width="640" height="412" rx="20" fill="#181d24" stroke="#232a33" stroke-width="2"/>
-        <use href="#i-cubo" x="344" y="238" width="26" height="26" style="color:#e8edf2"/>
-        <text x="382" y="260" font-size="23" font-weight="800" fill="#e8edf2">Modelos 3D</text>
-        <!-- El lienzo del visor: el cubo y sus piezas las arma construir -->
-        <rect x="350" y="290" width="580" height="250" rx="16" fill="#05070a" stroke="#232a33" stroke-width="2"/>
-        <g class="cubo3d" style="transform-box: fill-box; transform-origin: center">
-          <!-- Cubo isométrico -->
-          <g class="cubo-pieza">
-            <polygon points="640,340 730,390 640,440 550,390" fill="#181d24" stroke="#2dd4bf" stroke-width="2.5"/>
-            <polygon points="550,390 640,440 640,545 550,495" fill="#12161b" stroke="#5eead4" stroke-width="2"/>
-            <polygon points="730,390 640,440 640,545 730,495" fill="#0b0e11" stroke="#232a33" stroke-width="2"/>
-            <path d="M550 390 L640 440 M730 390 L640 440 M640 440 L640 545" stroke="#8b97a5" stroke-width="1.2" fill="none" opacity=".5"/>
-          </g>
-          <!-- Esfera de alambre -->
-          <g class="cubo-pieza">
-            <circle cx="430" cy="430" r="42" fill="none" stroke="#2dd4bf" stroke-width="2"/>
-            <ellipse cx="430" cy="430" rx="42" ry="16" fill="none" stroke="#5eead4" stroke-width="1.4"/>
-            <ellipse cx="430" cy="430" rx="16" ry="42" fill="none" stroke="#5eead4" stroke-width="1.4"/>
-          </g>
-          <!-- Cono -->
-          <g class="cubo-pieza">
-            <polygon points="820,505 785,360 855,360" fill="#181d24" stroke="#fbbf24" stroke-width="2"/>
-            <ellipse cx="820" cy="505" rx="35" ry="10" fill="#12161b" stroke="#fbbf24" stroke-width="1.6"/>
-          </g>
-        </g>
-        <!-- Las categorías: la nueva va encendida -->
-        <text x="350" y="562" font-size="13" font-weight="700" fill="#8b97a5">CATEGORÍAS</text>
-        <g class="categorias"></g>
+        <rect x="120" y="214" width="840" height="412" rx="20" fill="#181d24" stroke="#232a33" stroke-width="2"/>
+        <use href="#i-film" x="144" y="238" width="26" height="26" style="color:#e8edf2"/>
+        <text x="182" y="260" font-size="23" font-weight="800" fill="#e8edf2">Estilos</text>
+        <text x="150" y="298" font-size="13" font-weight="700" fill="#8b97a5">Cada card de video enseña su muestra</text>
+        <g transform="translate(150 322)"><g class="muestra">
+          <rect width="136" height="272" rx="14" fill="#12161b" stroke="#2dd4bf" stroke-width="2"/>
+          <rect x="10" y="10" width="116" height="150" rx="10" fill="#0e2230"/>
+          <circle cx="68" cy="70" r="26" fill="#5eead4"/>
+          <path d="M10 160 L48 118 L74 142 L96 122 L126 160 Z" fill="#2dd4bf" fill-opacity=".5"/>
+          <rect x="14" y="176" width="80" height="12" rx="6" fill="#e8edf2" fill-opacity=".85"/>
+          <rect x="14" y="198" width="104" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="212" width="92" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="242" width="52" height="16" rx="8" fill="#232a33"/>
+        </g></g>
+        <g transform="translate(306 322)"><g class="muestra">
+          <rect width="136" height="272" rx="14" fill="#12161b" stroke="#fbbf24" stroke-width="2"/>
+          <rect x="10" y="10" width="116" height="150" rx="10" fill="#241a08"/>
+          <rect x="34" y="46" width="68" height="68" rx="14" fill="#fbbf24" fill-opacity=".8"/>
+          <path d="M10 160 L60 96 L92 138 L104 122 L126 160 Z" fill="#fbbf24" fill-opacity=".45"/>
+          <rect x="14" y="176" width="80" height="12" rx="6" fill="#e8edf2" fill-opacity=".85"/>
+          <rect x="14" y="198" width="104" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="212" width="92" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="242" width="52" height="16" rx="8" fill="#232a33"/>
+        </g></g>
+        <g transform="translate(462 322)"><g class="muestra">
+          <rect width="136" height="272" rx="14" fill="#12161b" stroke="#f87171" stroke-width="2"/>
+          <rect x="10" y="10" width="116" height="150" rx="10" fill="#2a0f12"/>
+          <circle cx="68" cy="72" r="30" fill="#f87171" fill-opacity=".85"/>
+          <rect x="34" y="104" width="68" height="8" rx="4" fill="#f87171" fill-opacity=".5"/>
+          <path d="M10 160 L52 124 L88 150 L110 134 L126 160 Z" fill="#f87171" fill-opacity=".4"/>
+          <rect x="14" y="176" width="80" height="12" rx="6" fill="#e8edf2" fill-opacity=".85"/>
+          <rect x="14" y="198" width="104" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="212" width="92" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="242" width="52" height="16" rx="8" fill="#232a33"/>
+        </g></g>
+        <g transform="translate(618 322)"><g class="muestra">
+          <rect width="136" height="272" rx="14" fill="#12161b" stroke="#4ade80" stroke-width="2"/>
+          <rect x="10" y="10" width="116" height="150" rx="10" fill="#0d2417"/>
+          <path d="M68 34 L104 96 L84 96 L104 138 L32 84 L54 84 L34 46 Z" fill="#4ade80"/>
+          <rect x="10" y="170" width="116" height="4" fill="#4ade80" fill-opacity=".35"/>
+          <rect x="14" y="176" width="80" height="12" rx="6" fill="#e8edf2" fill-opacity=".85"/>
+          <rect x="14" y="198" width="104" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="212" width="92" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="242" width="52" height="16" rx="8" fill="#232a33"/>
+        </g></g>
+        <g transform="translate(774 322)"><g class="muestra">
+          <rect width="136" height="272" rx="14" fill="#12161b" stroke="#8b97a5" stroke-width="2"/>
+          <rect x="10" y="10" width="116" height="150" rx="10" fill="#1c2129"/>
+          <rect x="30" y="44" width="76" height="76" rx="16" fill="#8b97a5" fill-opacity=".55"/>
+          <circle cx="68" cy="82" r="18" fill="#0b0e11"/>
+          <rect x="10" y="170" width="116" height="4" fill="#8b97a5" fill-opacity=".3"/>
+          <rect x="14" y="176" width="80" height="12" rx="6" fill="#e8edf2" fill-opacity=".85"/>
+          <rect x="14" y="198" width="104" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="212" width="92" height="8" rx="4" fill="#232a33"/>
+          <rect x="14" y="242" width="52" height="16" rx="8" fill="#232a33"/>
+        </g></g>
       </g>
     </g>
-    <g class="kicker"><use href="#i-cubo" x="150" y="693" width="32" height="32" style="color:#2dd4bf"/><text x="194" y="720" font-size="30" font-weight="800" fill="#2dd4bf" letter-spacing="4">MODELLOS 3D</text></g>
-    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#e8edf2">Modelos 3D renovados</text>
-    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#8b97a5">Visor rehecho para recorrerlos y una</text></g>
-    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#8b97a5">categoría nueva: naturaleza.</text></g>
+    <g class="kicker"><use href="#i-film" x="150" y="693" width="32" height="32" style="color:#2dd4bf"/><text x="194" y="720" font-size="30" font-weight="800" fill="#2dd4bf" letter-spacing="4">MUESTRAS</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#e8edf2">Cada estilo enseña su muestra</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#8b97a5">Las cards de video llevan una imagen generada</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#8b97a5">que las representa, en WebP bien liviano.</text></g>
   </g></g>
 
-  <!-- 3 · Y también: lo que no cabe en una escena -->
+  <!-- 3 · Y también: el mismo video sin recarga y Flow que pide reconectar -->
   <g class="escena" id="e3"><g class="cuerpo">
     <use href="#panel"/>
     <g clip-path="url(#clipPanel)">
       <g class="arreglos"></g>
     </g>
     <g class="kicker"><use href="#i-palomita" x="150" y="693" width="32" height="32" style="color:#2dd4bf"/><text x="194" y="720" font-size="30" font-weight="800" fill="#2dd4bf" letter-spacing="4">Y TAMBIÉN</text></g>
-    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#e8edf2">Y quedó más fino</text>
-    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#8b97a5">Lo que no cabe en una escena también llegó.</text></g>
+    <text class="partir-palabras" x="150" y="795" font-size="60" font-weight="800" fill="#e8edf2">Y algo más</text>
+    <g class="linea"><text x="150" y="850" font-size="32" font-weight="500" fill="#8b97a5">Y Gemini cuenta aparte en el uso de cada cuenta,</text></g>
+    <g class="linea"><text x="150" y="895" font-size="32" font-weight="500" fill="#8b97a5">así que su límite la descansa una hora.</text></g>
   </g></g>
 
   <!-- 4 · A crear: el mismo concierto, con el número en la pantalla -->
@@ -281,13 +313,14 @@ function pulsar() {
   pulso = sigBtn.animate([{ boxShadow: '0 0 0 0 rgba(45, 212, 191, .6)' }, { boxShadow: '0 0 0 16px rgba(45, 212, 191, 0)' }], { duration: 1400, iterations: Infinity });
 }
 function interfaz(i, antes) {
+  const ultima = N - 1, penultima = N - 2;
   antBtn.classList.toggle('oculto', i === 0);
-  sigTxt.textContent = i === 0 ? 'Ver lo nuevo' : i === 3 ? 'Terminar' : i === 4 ? (enHermit ? 'Empezar a crear' : 'Ver otra vez') : 'Siguiente';
-  sigIco.setAttribute('href', i === 4 && !enHermit ? '#i-reabrir' : '#i-flecha');
-  cuenta.textContent = i >= 1 && i <= 3 ? `${i} de 3` : '';
+  sigTxt.textContent = i === 0 ? 'Ver lo nuevo' : i === penultima ? 'Terminar' : i === ultima ? (enHermit ? 'Empezar a crear' : 'Ver otra vez') : 'Siguiente';
+  sigIco.setAttribute('href', i === ultima && !enHermit ? '#i-reabrir' : '#i-flecha');
+  cuenta.textContent = i >= 1 && i <= penultima ? `${i} de ${penultima}` : '';
   brilloStops.forEach((s) => (s.style.stopColor = TONO[i]));
-  document.getElementById('rayos').style.opacity = i === 0 || i === 4 ? 0 : 0.3;
-  const dentro = (k) => k >= 1 && k <= 3;
+  document.getElementById('rayos').style.opacity = i === 0 || i === ultima ? 0 : 0.3;
+  const dentro = (k) => k >= 1 && k <= penultima;
   if (dentro(i) && !dentro(antes)) A(cab, [{ opacity: 0, transform: 'translateY(-40px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 150 });
   if (!dentro(i) && dentro(antes)) A(cab, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-40px)' }, { duration: 350 }], { duration: 350 });
   todos(cab, '.barra-llena').forEach((b, k) => {
@@ -540,9 +573,9 @@ function construir() {
   // Rayos de luz
   const rg = document.getElementById('rayosG');
   for (let k = 0; k < 18; k++) el('path', { d: 'M0 0 L-36 -680 L36 -680 Z', transform: `rotate(${(k / 18) * 360})` }, rg);
-  // Barritas de la cabecera: una por novedad (las escenas 1 a 3)
-  const bg = document.getElementById('barras'), w = (900 - 2 * 14) / 3;
-  for (let k = 0; k < 3; k++) {
+  // Barritas de la cabecera: una por escena del medio
+  const bg = document.getElementById('barras'), w = (900 - 2 * 14) / (escenas.length - 2);
+  for (let k = 0; k < escenas.length - 2; k++) {
     const x = 90 + k * (w + 14);
     el('rect', { x, y: 150, width: w, height: 8, rx: 4, fill: C.line }, bg);
     el('rect', { x, y: 150, width: w, height: 8, rx: 4, fill: C.acento, class: 'izq barra-llena', style: 'transform: scaleX(0)' }, bg);
@@ -557,35 +590,13 @@ function construir() {
   tablado(escenas[0], 'HERMIT'); publico(escenas[0], 1050);
   tablado(escenas[4], document.title.replace('Hermit ', '')); publico(escenas[4], 1075);
 
-  // Escena 1 · El sonido por pistas: las barras de cada pista y el nombre de cada plantilla
-  const CENTRO = { voz: 354, musica: 414, fx: 474 };
-  const FORMA = { voz: 0.8, musica: 0.55, fx: 0 };
-  for (const cls of ['voz', 'musica', 'fx']) {
-    const onda = en(escenas[1], `.pista.${cls} .onda`);
-    for (let k = 0; k < 24; k++) {
-      const h = cls === 'fx' ? (k % 6 === 2 ? azar(22, 32) : azar(4, 12)) : 5 + 25 * (0.5 + 0.5 * Math.sin(k * FORMA[cls] + (cls === 'musica' ? 1 : 0))) * azar(0.75, 1);
-      el('rect', { class: 'a onda-bar', x: 442 + k * 19, y: CENTRO[cls] - h / 2, width: 11, height: h, rx: 4, fill: cls === 'fx' ? C.warn : cls === 'musica' ? C.acento2 : C.acento, opacity: 0.85 }, onda);
-    }
-  }
-  ['propio', 'top', 'reddit', 'crimen'].forEach((t, k) =>
-    el('text', { x: 430 + k * 114 + 52, y: 594, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: C.muted }, en(escenas[1], '.plantillas')).textContent = t);
-
-  // Escena 2 · Modelos 3D: las categorías, con la nueva encendida
-  const categorias = en(escenas[2], '.categorias');
-  [['objetos', false], ['escenas', false], ['animales', false], ['naturaleza', true]].forEach(([t, nueva], k) => {
-    const x = 350 + k * 118, g = el('g', { class: 'categoria' }, categorias);
-    el('rect', { x, y: 574, width: 110, height: 26, rx: 13, fill: nueva ? C.acento : '#12161b', stroke: nueva ? C.acento : C.line, 'stroke-width': 1.5 }, g);
-    el('text', { x: x + 55, y: 591, 'text-anchor': 'middle', 'font-size': 12, 'font-weight': 800, fill: nueva ? '#04201c' : C.muted }, g).textContent = t;
-  });
-
   // La lista de la escena 3
   const arreglos = en(escenas[3], '.arreglos');
   [
-    ['Cada estilo de video estrena su propia plantilla', 'Videos'],
-    ['La portada de los clips ya se ve en la pestaña Entrega', 'Videos'],
-    ['Los efectos de sonido que faltaban ya suenan', 'Videos'],
-    ['Un tropiezo de la página ya no frena las cuentas de Flow', 'Flow'],
-    ['Cierre propio, ficha de estilo plegable y acceso a Google Flow', 'App'],
+    ['Gemini es gratis, como ChatGPT y Nano Banana', 'Imágenes'],
+    ['El uso del día cuenta las de Gemini por separado', 'Flow'],
+    ['Si Gemini llega a su límite, la cuenta descansa una hora', 'Gemini'],
+    ['ChatGPT, Gemini y Nano Banana en el mismo menú', 'Imágenes'],
   ].forEach(([texto, donde], k) => {
     const y = 218 + k * 60, f = el('g', { class: 'arreglo' }, arreglos);
     el('rect', { class: 'arreglo-borde', x: 120, y, width: 840, height: 52, rx: 12, fill: '#12161b', stroke: C.line, 'stroke-width': 2 }, f);
@@ -642,42 +653,30 @@ const guiones = [
     pulsar();
     polvo(vivo);
   },
-  // 1 · El sonido por pistas: las pistas entran, su onda late y el cursor las recorre
+  // 1 · El menú ofrece Gemini y la imagen aparece
   async (e, vivo) => {
     textos(e);
     A(en(e, '.barras-lado'), [{ opacity: 0, transform: 'translateX(50px)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 150 });
-    // Las pistas entran una a una y su onda empieza a latir
-    todos(e, '.pista').forEach((p, k) => {
-      A(p, [{ opacity: 0, transform: 'translateX(30px)' }, { opacity: 1, transform: 'none' }], { duration: 550, delay: 400 + k * 220 });
-      todos(p, '.onda-bar').forEach((b, j) => A(b, [{ transform: 'scaleY(.15)' }, { transform: `scaleY(${azar(0.55, 1)})` }], { duration: azar(300, 700), delay: 700 + k * 220 + j * 30, iterations: Infinity, direction: 'alternate', easing: 'steps(4)' }));
-    });
-    // El cursor recorre las tres pistas sin parar
-    A(en(e, '.playhead'), [{ transform: 'translateX(0)' }, { transform: 'translateX(466px)' }], { duration: 3600, delay: 900, iterations: Infinity, easing: 'linear' });
-    // Las plantillas propias entran una tras otra
-    todos(e, '.tpl').forEach((c, k) => aparece(c, { duration: 450, delay: 1300 + k * 140 }));
-    aparece(en(e, '.tpl-mas'), { duration: 450, delay: 1900 });
-    await espera(2200); if (!vivo()) return;
-    confeti(640, 480, 34, -90, 110, [5, 11]);
-    estallido(640, 480, C.acento2, 24, 5);
+    todos(e, '.menu-op').forEach((m, k) => A(m, [{ opacity: 0, transform: 'translateY(24px)' }, { opacity: 1, transform: 'none' }], { duration: 450, delay: 500 + k * 220 }));
+    await espera(1500); if (!vivo()) return;
+    A(en(e, '.gemini-borde'), [{ stroke: C.line }, { stroke: C.acento }], { duration: 400 });
+    salta(en(e, '.gemini-tic'), { duration: 400 });
+    await espera(600); if (!vivo()) return;
+    salta(en(e, '.img-preview'), { duration: 600 });
+    await espera(1000); if (!vivo()) return;
+    confeti(765, 445, 30, -90, 100, [4, 10]);
+    estallido(765, 445, C.acento2, 20, 4);
   },
-  // 2 · Modelos 3D: las piezas del visor caen, flotan y la categoría nueva se enciende
+  // 2 · Las cards del estante salen una a una con su muestra
   async (e, vivo) => {
     textos(e);
     A(en(e, '.barras-lado'), [{ opacity: 0, transform: 'translateX(50px)' }, { opacity: 1, transform: 'none' }], { duration: 650, delay: 150 });
-    // Cada pieza del visor cae a su sitio y se queda flotando
-    todos(e, '.cubo-pieza').forEach((p, k) => {
-      A(p, [{ opacity: 0, transform: 'translateY(-120px) scale(.6)' }, { opacity: 1, transform: 'none' }], { duration: 700, delay: 450 + k * 200, easing: REBOTE });
-      A(p, [{ transform: 'translateY(0)' }, { transform: 'translateY(-14px)', offset: 0.5 }, { transform: 'translateY(0)' }], { duration: 2600 + k * 300, delay: 1300 + k * 200, iterations: Infinity, easing: 'ease-in-out' });
+    todos(e, '.muestra').forEach((m, k) => {
+      A(m, [{ opacity: 0, transform: 'translateY(50px) rotate(' + (k % 2 ? 4 : -4) + 'deg) scale(.85)' }, { opacity: 1, transform: 'translateY(0px) rotate(0deg) scale(1)' }], { duration: 550, delay: 600 + k * 200, easing: REBOTE });
     });
-    // El visor entero respira un giro suave
-    A(en(e, '.cubo3d'), [{ transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }], { duration: 3200, delay: 1100, iterations: Infinity, direction: 'alternate', easing: 'ease-in-out' });
-    // Las categorías entran y «naturaleza» pulsa en acento
-    todos(e, '.categoria').forEach((c, k) => aparece(c, { duration: 450, delay: 1200 + k * 160 }));
-    const nueva = en(e, '.categoria:last-child rect');
-    A(nueva, [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }], { duration: 1400, delay: 2000, iterations: Infinity, easing: 'steps(3)' });
-    await espera(2000); if (!vivo()) return;
-    confeti(640, 420, 36, -90, 110, [5, 11]);
-    estallido(640, 420, C.acento2, 24, 5);
+    await espera(1900); if (!vivo()) return;
+    confeti(540, 480, 40, -90, 110, [6, 14]);
+    estallido(540, 460, C.acento2, 24, 4);
   },
   // 3 · Los arreglos se palomean uno por uno
   async (e, vivo) => {

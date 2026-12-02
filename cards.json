@@ -52,7 +52,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-explicativo.webp"
   },
   {
     "id": "video-el-diff",
@@ -245,7 +246,8 @@
       "NotebookEdit",
       "PushNotification",
       "RemoteTrigger"
-    ]
+    ],
+    "muestra": "estilos/video-el-diff.webp"
   },
   {
     "id": "reel-collage",
@@ -299,7 +301,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/reel-collage.webp"
   },
   {
     "id": "video-documental",
@@ -355,7 +358,8 @@
         "listo": "portada.png",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-documental.webp"
   },
   {
     "id": "video-top",
@@ -407,7 +411,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-top.webp"
   },
   {
     "id": "publicidad",
@@ -465,7 +470,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/publicidad.webp"
   },
   {
     "id": "video-reddit",
@@ -513,7 +519,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-reddit.webp"
   },
   {
     "id": "video-motivacional",
@@ -565,7 +572,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-motivacional.webp"
   },
   {
     "id": "video-crimen",
@@ -617,7 +625,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-crimen.webp"
   },
   {
     "id": "video-clips",
@@ -654,7 +663,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-clips.webp"
   },
   {
     "id": "video-politica",
@@ -712,7 +722,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-politica.webp"
   },
   {
     "id": "video-propio",
@@ -752,7 +763,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/video-propio.webp"
   },
   {
     "id": "frutinovela",
@@ -789,7 +801,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/frutinovela.webp"
   },
   {
     "id": "animalnovela",
@@ -826,7 +839,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/animalnovela.webp"
   },
   {
     "id": "devnovela",
@@ -863,7 +877,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/devnovela.webp"
   },
   {
     "id": "minidrama",
@@ -900,7 +915,8 @@
         "listo": "{portada.png,portada/*.png}",
         "fase": "entrega"
       }
-    ]
+    ],
+    "muestra": "estilos/minidrama.webp"
   },
   {
     "id": "articulo-blog",

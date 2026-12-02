@@ -17,13 +17,14 @@ const HERRAMIENTAS = [
   {
     name: 'generar_imagen',
     description:
-      'Genera UNA imagen en Google Flow, con las cuentas de Google del usuario, y deja el JPEG en `salida` (1024×1024 en 1:1, 768×1376 en 9:16). Con `referencias`, edita esas fotos o sigue su estilo: el mismo personaje, la misma escena. Las imágenes no gastan créditos. Si necesitas varias del mismo sujeto (poses, variantes, un set), pide una hoja de contacto con varios paneles en una sola imagen y divídela en local: cada llamada cuenta para el límite de ritmo de Flow. Tarda de 20 a 90 s, más con referencias; si no acaba en 40 s, devuelve un id para esperarla con estado_flow. Si nada cambió desde el último archivo de esa ruta, sale al momento.',
+      'Genera UNA imagen y deja el JPEG en `salida`. Por omisión, en Google Flow con las cuentas de Google del usuario (1024×1024 en 1:1, 768×1376 en 9:16); con `motor: "gemini"`, en gemini.google.com con esas mismas cuentas — más rápido y sin créditos, y la `formato` va dicha en el prompt. Con `referencias`, edita esas fotos o sigue su estilo: el mismo personaje, la misma escena. Las imágenes no gastan créditos. Si necesitas varias del mismo sujeto (poses, variantes, un set), pide una hoja de contacto con varios paneles en una sola imagen y divídela en local: cada llamada cuenta para el límite de ritmo. Tarda de 20 a 90 s, más con referencias; si no acaba en 40 s, devuelve un id para esperarla con estado_flow. Si nada cambió desde el último archivo de esa ruta, sale al momento.',
     inputSchema: {
       type: 'object',
       properties: {
         prompt: PROMPT,
         formato: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:3', '3:4'], description: 'La proporción; sin ella, 9:16' },
-        modelo: { type: 'string', enum: ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'], description: 'Sin él, Nano Banana 2.1' },
+        modelo: { type: 'string', enum: ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'], description: 'Solo en Flow; sin él, Nano Banana 2.1' },
+        motor: { type: 'string', enum: ['flow', 'gemini'], description: 'Con qué se genera: `flow` (Nano Banana, el de siempre) o `gemini` (gemini.google.com, más rápido y gratis). Sin él, flow' },
         referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de las imágenes de referencia (.png, .jpg o .webp). El usuario confirma en Opciones que tiene sus derechos' },
         cuenta: { type: 'string', description: 'Opcional: el correo de la cuenta de Google a usar (por ejemplo cuenta@gmail.com). Si no se pasa, reparte automáticamente o usa la prioritaria.' },
         escena: { type: 'string', description: 'El id de la escena o pieza que esto representa (p. ej. esc-03): los rechazos de Flow por contenido se cuentan por escena, así que dos archivos de la misma escena comparten sus intentos' },
@@ -87,10 +88,14 @@ function saldos(e) {
     const s = c.saldo
     const cuanto = !s ? 'aún no se sabe cuánto le queda' : s.renueva && s.renueva <= ahora ? `ya se le renovaron los créditos (a las ${hora(s.renueva)})` : `${s.creditos} créditos${s.renueva ? `, se renuevan a las ${hora(s.renueva)}` : ''}`
     const descansa = c.descansa ? `; no genera videos hasta las ${hora(c.descansa.hasta)}` : ''
-    const suHoy = [c.hoy.videos ? `${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}` : '', c.hoy.imagenes ? `${c.hoy.imagenes} ${c.hoy.imagenes === 1 ? 'imagen' : 'imágenes'}` : ''].filter(Boolean).join(' y ')
+    const nImg = (c.hoy.imagenes ?? 0) + (c.hoy.gemini ?? 0)
+    const suImg = nImg ? `${nImg} ${nImg === 1 ? 'imagen' : 'imágenes'}${c.hoy.gemini ? ` (${c.hoy.gemini} en Gemini)` : ''}` : ''
+    const suHoy = [c.hoy.videos ? `${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}` : '', suImg].filter(Boolean).join(' y ')
     return `- ${c.correo}: ${cuanto}${descansa}.${suHoy ? ` Hoy, ${suHoy}.` : ''}`
   })
-  return `${renglones.join('\n')}\nEntre las que se saben, quedan ${e.quedan} créditos. Hoy van ${e.uso.hoy.videos} videos (${e.uso.hoy.creditos} créditos)${e.uso.hoy.imagenes ? ` y ${e.uso.hoy.imagenes} imágenes` : ''}; este mes, ${e.uso.mes.videos} (${e.uso.mes.creditos}).`
+  const nHoy = (e.uso.hoy.imagenes ?? 0) + (e.uso.hoy.gemini ?? 0)
+  const nMes = (e.uso.mes.imagenes ?? 0) + (e.uso.mes.gemini ?? 0)
+  return `${renglones.join('\n')}\nEntre las que se saben, quedan ${e.quedan} créditos. Hoy van ${e.uso.hoy.videos} videos (${e.uso.hoy.creditos} créditos)${nHoy ? ` y ${nHoy} imágenes` : ''}; este mes, ${e.uso.mes.videos} (${e.uso.mes.creditos})${nMes ? ` y ${nMes} imágenes` : ''}.`
 }
 
 async function generar(tipo, datos) {

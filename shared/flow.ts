@@ -14,13 +14,15 @@ export const FORMATOS_IMAGEN: Record<string, string> = { ...FORMATOS_VIDEO, '1:1
 
 /** En el menú «Imágenes», ChatGPT (el `image_gen` de Codex). Lo demás que se elige ahí es un modelo de Flow. */
 export const IMAGEN_CHATGPT = 'chatgpt'
+/** En el menú «Imágenes», Gemini web (`gemini.google.com`): las imágenes con las mismas cuentas de Google, más rápido. */
+export const IMAGEN_GEMINI = 'gemini'
 
 /**
  * Con qué se generan las imágenes: lo elegido si se puede usar y, si no, ChatGPT o Flow, lo que esté conectado. Vacío si
  * no hay ninguno.
  */
 export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: boolean }): string {
-  if (elegida === IMAGEN_CHATGPT ? hay.chatgpt : MODELOS_IMAGEN.includes(elegida) && hay.google) return elegida
+  if (elegida === IMAGEN_CHATGPT ? hay.chatgpt : elegida === IMAGEN_GEMINI ? hay.google : MODELOS_IMAGEN.includes(elegida) && hay.google) return elegida
   return hay.chatgpt ? IMAGEN_CHATGPT : hay.google ? MODELOS_IMAGEN[0] : ''
 }
 
@@ -28,6 +30,7 @@ export function imagenPosible(elegida: string, hay: { chatgpt: boolean; google: 
 export function lineaImagenes(imagen: string): string {
   if (!imagen) return ''
   if (imagen === IMAGEN_CHATGPT) return 'Imágenes: con ChatGPT (Codex), no con Google Flow (video-base/FLOW.md).'
+  if (imagen === IMAGEN_GEMINI) return 'Imágenes: genéralas con Gemini (`motor: "gemini"` en generar_imagen), no con Google Flow ni con ChatGPT (cómo, en video-base/FLOW.md).'
   return `Imágenes: genéralas en Google Flow con ${imagen}, no con ChatGPT (cómo, en video-base/FLOW.md).`
 }
 
@@ -227,10 +230,10 @@ export const espacioEntrePedidos = (calma: boolean, azar: number) => (calma ? 4 
  * - `navegador`: fallo de Playwright (timeout, Protocol error) **antes** de que Flow gastara créditos.
  *   Descansa solo la cuenta afectada unos minutos, sin afectar al resto ni activar la calma global.
  */
-export type Motivo = 'creditos' | 'frenada' | 'sesion' | 'navegador'
+export type Motivo = 'creditos' | 'frenada' | 'sesion' | 'navegador' | 'limite'
 
 /** Lo que descansa cada motivo. Volver a probar no gasta (Flow no empezó), solo tarda: por eso no se espera más. */
-export const DESCANSO: Record<Motivo, number> = { creditos: 3 * 60 * 60_000, frenada: 30 * 60_000, sesion: 10 * 60_000, navegador: 5 * 60_000 }
+export const DESCANSO: Record<Motivo, number> = { creditos: 3 * 60 * 60_000, frenada: 30 * 60_000, sesion: 10 * 60_000, navegador: 5 * 60_000, limite: 60 * 60_000 }
 
 /** Lo más que descansa una cuenta frenada otra vez, y cuánto después de su descanso cuenta como «otra vez». */
 const FRENADA_MAXIMA = 8 * 60 * 60_000

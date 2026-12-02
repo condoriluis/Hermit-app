@@ -16,6 +16,9 @@ export interface Card {
   /** Carpeta donde trabaja el agente. `{app}` es la carpeta de Hermit. Si falta, es `<trabajo>/<id>` (`carpetaTrabajo`). */
   cwd: string
   icon?: string
+  /** La imagen de muestra del estilo (`web/public/<ruta>`): la card la enseña siempre; sus piezas reales
+   * (el último video, la última imagen, la portada del último artículo) se ven al abrirla. */
+  muestra?: string
   /** Lo que produce esta card. Manda sobre sus `etapas`: la galería de videos, sus redes y su «Mis videos» miran esto. */
   produce?: Produce
   /** Con varios enlaces, un video por enlace, cada uno en su hilo. */
@@ -1590,7 +1593,7 @@ export interface CuentaEnFlow {
   correo: string
   deLaVoz: boolean
   generando: boolean
-  descansa?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' | 'navegador'; veces?: number; dicho?: string }
+  descansa?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' | 'navegador' | 'limite'; veces?: number; dicho?: string }
   saldo?: SaldoFlow
   queda?: { creditos: number; piso: boolean }
   hoy: GastoFlow
@@ -1608,12 +1611,14 @@ export interface SaldoFlow {
   maximo?: number
 }
 
-/** Los videos que se hicieron en Flow y los créditos que gastaron. */
+/** Lo que se hizo con las cuentas de Google: videos y créditos de Flow, e imágenes por motor. */
 export interface GastoFlow {
   videos: number
   creditos: number
-  /** Las imágenes hechas (no gastan créditos, pero cada una cuenta para el ritmo de Flow). */
+  /** Las imágenes hechas en Flow (no gastan créditos, pero cada una cuenta para el ritmo). */
   imagenes?: number
+  /** Las imágenes hechas en Gemini web (`motor: 'gemini'`), aparte de las de Flow. */
+  gemini?: number
 }
 
 /**
@@ -1632,6 +1637,8 @@ export interface TrabajoFlow {
   estado: 'en-fila' | 'generando' | 'lista' | 'error' | 'esperando' | 'bloqueado'
   tipo: 'imagen' | 'video'
   modelo: string
+  /** Solo en imágenes pedidas con `motor: 'gemini'`: se generó en gemini.google.com, no en Flow. */
+  motor?: 'gemini'
   /** Solo en Omni: la resolución elegida. Veo va siempre en 720p. */
   resolucion?: string
   /** La cuenta de Google con que se genera o se generó. */

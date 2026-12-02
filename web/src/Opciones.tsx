@@ -124,7 +124,7 @@ function Ajustes({ creador, onDone, iniciando, onIniciando, seccion: inicial }: 
             {seccion === 'flow' && (
               <Grupo
                 titulo="Google Flow"
-                nota="Los agentes generan imágenes y videos con tus cuentas de Google: la de la Voz y las que agregues aquí, hasta 50. Las imágenes son gratis; los videos gastan créditos de Flow, y si una cuenta se queda sin ellos, Hermit sigue con otra. Agrega solo cuentas tuyas: Google puede limitar o bloquear las que usa de más."
+                nota="Los agentes generan imágenes y videos con tus cuentas de Google: la de la Voz y las que agregues aquí, hasta 50. Las imágenes —en Gemini o en Flow— son gratis; los videos gastan créditos de Flow, y si una cuenta se queda sin ellos, Hermit sigue con otra. Agrega solo cuentas tuyas: Google puede limitar o bloquear las que usa de más."
               >
                 <FlowOpciones voz={voz} />
               </Grupo>

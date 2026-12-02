@@ -12,6 +12,7 @@ import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
 import { FalloNavegador, generarEnFlow, leerSaldo, NoArranco, paginaFlow, ponerAportar, Rechazado, saldoEnFlow, SinEmpezar, URL_FLOW } from './pagina.ts'
+import { generarImagenGemini, LimiteGemini, paginaGemini } from './gemini.ts'
 
 /**
  * Las imágenes (Nano Banana) y los videos (Veo) de Google Flow, en las cuentas de Google del usuario, como los generaría
@@ -60,6 +61,8 @@ type Trabajo = TrabajoFlow & {
   tope: number
   formato: string
   resolucion?: string
+  /** Solo en imágenes: `gemini` la hace en gemini.google.com (`gemini.ts`); sin él, en Flow como siempre. */
+  motor?: 'gemini'
   referencias: string[]
   cuadros: string[]
   /** Las cuentas donde Flow no lo empezó, y lo último que dijo. */
@@ -95,12 +98,12 @@ const VENCE_PERMISO = 15 * 60_000
 const SIN_CUENTA = 'No hay cuenta de Google conectada: que el usuario conecte una en Opciones → Voz o agregue una en Opciones → Google Flow.'
 const SIN_DERECHOS = 'Para mandar imágenes a Flow (referencias o fotogramas), el usuario debe confirmar que tiene sus derechos, en Opciones → Google Flow. No se generó nada.'
 const IMAGEN = /\.(png|jpe?g|webp)$/i
-const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Flow la frenó por pedir mucho', sesion: 'perdió la sesión', navegador: 'fallo del navegador (reintentando)' }
+const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Flow la frenó por pedir mucho', sesion: 'perdió la sesión', navegador: 'fallo del navegador (reintentando)', limite: 'límite de imágenes de Gemini' }
 const dia = (ms: number) => new Date(ms).toLocaleDateString('sv')
 /** Los días de `uso` que se guardan. */
 const DIAS_DE_USO = 62
-const sumar = (a: GastoFlow, b: GastoFlow): GastoFlow => ({ videos: a.videos + b.videos, creditos: a.creditos + b.creditos, imagenes: (a.imagenes ?? 0) + (b.imagenes ?? 0) })
-const NADA: GastoFlow = { videos: 0, creditos: 0, imagenes: 0 }
+const sumar = (a: GastoFlow, b: GastoFlow): GastoFlow => ({ videos: a.videos + b.videos, creditos: a.creditos + b.creditos, imagenes: (a.imagenes ?? 0) + (b.imagenes ?? 0), gemini: (a.gemini ?? 0) + (b.gemini ?? 0) })
+const NADA: GastoFlow = { videos: 0, creditos: 0, imagenes: 0, gemini: 0 }
 
 export function flow(app: string, google: Google) {
   const carpeta = join(app, 'data', 'flow')
@@ -170,12 +173,12 @@ export function flow(app: string, google: Google) {
     guardarAjustes()
   }
 
-  /** Lo que la cuenta produjo: videos con sus créditos, e imágenes (no gastan, pero cada una cuenta para el ritmo de Flow). */
-  function apuntarUso(correo: string, gasto: { creditos: number; videos?: number; imagenes?: number }) {
+  /** Lo que la cuenta produjo: videos con sus créditos, e imágenes por motor (`imagenes` de Flow, `gemini` de Gemini). */
+  function apuntarUso(correo: string, gasto: { creditos: number; videos?: number; imagenes?: number; gemini?: number }) {
     const hoy = dia(Date.now())
     const desde = dia(Date.now() - DIAS_DE_USO * 86_400_000)
     const uso = Object.fromEntries(Object.entries(ajustes.uso ?? {}).filter(([d]) => d >= desde))
-    uso[hoy] = { ...uso[hoy], [correo]: sumar(uso[hoy]?.[correo] ?? NADA, { videos: gasto.videos ?? 1, creditos: gasto.creditos, imagenes: gasto.imagenes ?? 0 }) }
+    uso[hoy] = { ...uso[hoy], [correo]: sumar(uso[hoy]?.[correo] ?? NADA, { videos: gasto.videos ?? 1, creditos: gasto.creditos, imagenes: gasto.imagenes ?? 0, gemini: gasto.gemini ?? 0 }) }
     ajustes.uso = uso
     guardarAjustes()
   }
@@ -261,6 +264,28 @@ export function flow(app: string, google: Google) {
     const bajada = join(descargas, t.id)
     try {
       await c.enEdge(async (b) => {
+        // Las imágenes con `motor: 'gemini'` van a gemini.google.com con la misma sesión de Google: gratis y sin
+        // créditos, así que no hay saldo que leer ni `aportar` que poner (eso es de Flow).
+        if (t.tipo === 'imagen' && t.motor === 'gemini') {
+          const page = await paginaGemini(b)
+          try {
+            if (t.referencias.length && !ajustes.derechos) throw new Error(SIN_DERECHOS)
+            const archivo = await generarImagenGemini(page, { prompt: t.prompt, formato: t.formato, referencias: t.referencias }, bajada)
+            if (tipoDeArchivo(readFileSync(archivo)) !== 'imagen') throw new Error('Lo que bajó de Gemini no es una imagen (¿se fue la sesión?).')
+            mkdirSync(dirname(t.salida), { recursive: true })
+            copyFileSync(archivo, t.salida)
+            guardar(`${t.salida}.huella`, t.huella)
+            apuntarUso(c.correo, { creditos: 0, videos: 0, imagenes: 0, gemini: 1 })
+            t.archivo = t.salida
+            t.estado = 'lista'
+          } catch (e) {
+            await page.screenshot({ path: join(carpeta, 'error-gemini.png') }).catch(() => {})
+            throw e
+          } finally {
+            await page.close().catch(() => {})
+          }
+          return
+        }
         const page = await paginaFlow(b)
         try {
           if ((t.referencias.length || t.cuadros.length) && !ajustes.derechos) throw new Error(SIN_DERECHOS)
@@ -332,7 +357,7 @@ export function flow(app: string, google: Google) {
         // tope de créditos no es de la cuenta: todas fallarían igual, así que no se descansa ninguna.
         // `frenada` solo con evidencia: el aviso de Flow o el pedido que llegó y no arrancó (`NoArranco`). Lo demás que
         // no empezó (la página, la subida de una referencia, el proyecto) es un fallo del navegador, no de la cuenta.
-        const motivo = frenada || e instanceof NoArranco ? 'frenada' : motivoDeDescanso(t.tipo, !!e.sesion, saldoVigente(c.correo, Date.now()))
+        const motivo = e instanceof LimiteGemini ? 'limite' : frenada || e instanceof NoArranco ? 'frenada' : motivoDeDescanso(t.tipo, !!e.sesion, saldoVigente(c.correo, Date.now()))
         descansar(c.correo, motivo, mensaje(e))
       }
       // Si no empezó, si falló el navegador antes de generar, o si fue frenada sin gasto confirmado de créditos: se
@@ -542,9 +567,10 @@ export function flow(app: string, google: Google) {
     repartirEn(5000)
   }
 
-  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'salida' | 'tope' | 'referencias' | 'cuadros' | 'hilo' | 'cuentaPreferida' | 'escena'>, esperaPermiso = false): Trabajo {
-    // Sin resolución (Veo), la huella de siempre: lo ya hecho no se repite.
-    const suma = createHash('sha1').update(`${d.tipo}\n${d.modelo}${d.resolucion ? ` ${d.resolucion}` : ''}\n${d.formato}\n${d.prompt}`)
+  function pedir(d: Pick<Trabajo, 'tipo' | 'prompt' | 'formato' | 'modelo' | 'resolucion' | 'motor' | 'salida' | 'tope' | 'referencias' | 'cuadros' | 'hilo' | 'cuentaPreferida' | 'escena'>, esperaPermiso = false): Trabajo {
+    // Sin resolución (Veo), la huella de siempre: lo ya hecho no se repite. El motor sí distingue: la misma
+    // imagen pedida a Flow y a Gemini son dos trabajos distintos.
+    const suma = createHash('sha1').update(`${d.tipo}\n${d.modelo}${d.resolucion ? ` ${d.resolucion}` : ''}\n${d.motor ?? 'flow'}\n${d.formato}\n${d.prompt}`)
     // Lo que importa de una imagen es lo que tiene, no dónde está. Los fotogramas, aparte: no son referencias.
     for (const r of d.referencias) suma.update(readFileSync(r))
     if (d.cuadros.length) suma.update('\nfotogramas\n')
@@ -692,14 +718,19 @@ export function flow(app: string, google: Google) {
       return json(res, 200, estado())
     }
     if (path === '/api/flow/generar' && metodo === 'POST') {
-      const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string; hilo?: string; cuenta?: string; escena?: string }>(req)
+      const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; motor?: string; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string; hilo?: string; cuenta?: string; escena?: string }>(req)
       if (d.tipo !== 'imagen' && d.tipo !== 'video') return json(res, 400, { error: 'El tipo es imagen o video.' })
       const video = d.tipo === 'video'
+      // `motor: 'gemini'` solo existe para imágenes: los videos siguen siendo de Flow.
+      const motor = d.motor === 'gemini' && !video ? ('gemini' as const) : undefined
+      if (d.motor && !motor) return json(res, 400, { error: 'El motor `gemini` es solo para imágenes.' })
       const modelos = video ? MODELOS_VIDEO : MODELOS_IMAGEN
       const formatos = video ? FORMATOS_VIDEO : FORMATOS_IMAGEN
-      const modelo = d.modelo?.trim() || modelos[0]
+      // En Gemini no hay modelos que elegir: el que quede es «Gemini» para que la huella y el estado lo digan claro.
+      const modelo = motor ? 'Gemini' : d.modelo?.trim() || modelos[0]
       const formato = d.formato?.trim() || '9:16'
-      if (!modelos.includes(modelo)) return json(res, 400, { error: `Flow no tiene ese modelo. Hay: ${modelos.join(', ')}.` })
+      // Con `motor: 'gemini'` el modelo es «Gemini» (no está en la lista de Flow): no se valida contra ella.
+      if (!motor && !modelos.includes(modelo)) return json(res, 400, { error: `Flow no tiene ese modelo. Hay: ${modelos.join(', ')}.` })
       const resolucion = esOmni(modelo) ? d.resolucion?.trim() || RESOLUCIONES_OMNI[0] : undefined
       if (resolucion && !RESOLUCIONES_OMNI.includes(resolucion)) return json(res, 400, { error: `${modelo} solo va en ${RESOLUCIONES_OMNI.join(' o ')}.` })
       if (!formatos[formato]) return json(res, 400, { error: `Esa proporción no está. Hay: ${Object.keys(formatos).join(', ')}.` })
@@ -720,7 +751,7 @@ export function flow(app: string, google: Google) {
       // La escena que esto representa: los rechazos por contenido se cuentan por ella, no por la ruta del archivo.
       const escena = typeof d.escena === 'string' && d.escena.trim() ? d.escena.trim().slice(0, 120) : undefined
       // Los videos gastan: sin un permiso vigente del hilo, el pedido se queda esperando al usuario.
-      return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), formato, modelo, resolucion, salida: resolve(d.salida), tope: d.tope ?? TOPE_CREDITOS, referencias, cuadros, hilo, cuentaPreferida, escena }, video && !permisoDe(hilo))))
+      return json(res, 200, publico(pedir({ tipo: d.tipo, prompt: d.prompt.trim(), formato, modelo, resolucion, motor, salida: resolve(d.salida), tope: d.tope ?? TOPE_CREDITOS, referencias, cuadros, hilo, cuentaPreferida, escena }, video && !permisoDe(hilo))))
     }
     const p = /^\/api\/flow\/permisos\/(\w+)$/.exec(path)
     if (p && metodo === 'POST') {

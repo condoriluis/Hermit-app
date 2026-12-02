@@ -11,6 +11,9 @@ mensaje y manda sobre lo que diga tu skill:
 
 - `Imágenes: genéralas en Google Flow con <modelo> …`: toda imagen nueva (texturas, portada, ilustraciones) va con
   `generar_imagen` y ese `modelo`. No uses Codex ni mires `codex login status`.
+- `Imágenes: genéralas con Gemini …`: igual, pero con `motor: "gemini"` en `generar_imagen` (gemini.google.com, con las
+  mismas cuentas de Google). No tiene modelos: `modelo` no se manda. La `formato` se la decimos en el prompt, así que
+  si el encargo ya dice la proporción, déjala.
 - `Imágenes: con ChatGPT …`: con Codex, como diga tu skill.
 - Sin la línea: lo que diga tu skill.
 
@@ -33,7 +36,8 @@ En los estilos que hacen clips, la línea `Clips: genéralos en Google Flow con 
 
 Los clips, cuando el usuario los pida o tu skill lo diga.
 
-- `generar_imagen`: Nano Banana. `salida` es un `.jpg` en ruta absoluta.
+- `generar_imagen`: Nano Banana en Flow, o Gemini web con `motor: "gemini"` (más rápido y sin créditos; `modelo` no
+  aplica). `salida` es un `.jpg` en ruta absoluta.
 - `generar_video`: 8 s con audio, 720p. **Gasta los créditos del usuario:** Lite 10, Fast 20, Quality 100, Omni 1.2
   Flash 24 y Omni 1.1 Flash 12 (8 y 6 con `resolucion` `360p`, que se ve borroso: solo si el usuario la pide). Fast,
   Quality y Omni 1.1 se van de Flow el 5 de diciembre de 2026. Una cuenta gratis tiene 50 al día. `salida` es un `.mp4` en ruta absoluta. Parte de una de estas:

@@ -1,1 +1,1 @@
-Hermit 0.7.0: el video flota en grande sobre el chat —se arrastra a cualquier lado y el imán la acopla en su columna— y Flow pide reconectar cuando falta sesión
+Hermit 0.7.1: las imágenes pueden salir por Gemini —gratis y sin gastar créditos de Flow— desde el menú Imágenes del compositor, y cada estilo de video estrena su imagen de muestra en la card

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { COSTO_VIDEO, FALLO_LECTURA, IMAGEN_CHATGPT, MODELOS_IMAGEN, OPCIONES_CLIPS, PERMISO_CREDITOS } from '../../shared/flow'
+import { COSTO_VIDEO, FALLO_LECTURA, IMAGEN_CHATGPT, IMAGEN_GEMINI, MODELOS_IMAGEN, OPCIONES_CLIPS, PERMISO_CREDITOS } from '../../shared/flow'
 import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api } from './api'
 import { encendido, notificar, sonar } from './avisos'
@@ -106,10 +106,16 @@ export function useFlow() {
 
 export type UsoFlow = ReturnType<typeof useFlow>
 
-const POR_QUE: Record<NonNullable<CuentaEnFlow['descansa']>['motivo'], string> = { creditos: 'Sin créditos de video', frenada: 'Flow la frenó', sesion: 'Sin sesión', navegador: 'Fallo del navegador' }
+const POR_QUE: Record<NonNullable<CuentaEnFlow['descansa']>['motivo'], string> = { creditos: 'Sin créditos de video', frenada: 'Flow la frenó', sesion: 'Sin sesión', navegador: 'Fallo del navegador', limite: 'Límite de imágenes' }
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
 
-const videos = (g: GastoFlow) => `${g.videos} ${g.videos === 1 ? 'video' : 'videos'} (${g.creditos} créditos)${g.imagenes ? ` · ${g.imagenes} ${g.imagenes === 1 ? 'imagen' : 'imágenes'}` : ''}`
+/** Las imágenes de un gasto, con su motor: «5 imágenes (2 Gemini)»; vacío si no hubo. */
+const imagenes = (g: GastoFlow) => {
+  const n = (g.imagenes ?? 0) + (g.gemini ?? 0)
+  return n ? `${n} ${n === 1 ? 'imagen' : 'imágenes'}${g.gemini ? ` (${g.gemini} Gemini)` : ''}` : ''
+}
+
+const videos = (g: GastoFlow) => `${g.videos} ${g.videos === 1 ? 'video' : 'videos'} (${g.creditos} créditos)${imagenes(g) ? ` · ${imagenes(g)}` : ''}`
 
 /**
  * Lo que le queda a una cuenta ahora (`queda`, lo vigente del servidor). Si su número ya venció (`piso`), Flow ya la
@@ -129,7 +135,7 @@ function cuantoLeQueda(c: CuentaEnFlow): string {
 
 /** Cómo está una cuenta, y la clase de su punto (`.estado`). */
 function comoEsta(c: CuentaEnFlow): [string, string] {
-  const hoy = c.hoy.videos || c.hoy.imagenes ? ` · hoy ${[c.hoy.videos ? `${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}` : '', c.hoy.imagenes ? `${c.hoy.imagenes} ${c.hoy.imagenes === 1 ? 'imagen' : 'imágenes'}` : ''].filter(Boolean).join(' y ')}` : ''
+  const hoy = c.hoy.videos || c.hoy.imagenes || c.hoy.gemini ? ` · hoy ${[c.hoy.videos ? `${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}` : '', imagenes(c.hoy)].filter(Boolean).join(' y ')}` : ''
   const extra = ` · ${cuantoLeQueda(c)}${hoy}`
   if (c.generando) return [`Generando${extra}`, 'moviendo']
   if (c.descansa) return [`${POR_QUE[c.descansa.motivo]} · vuelve a probar a las ${hora(c.descansa.hasta)}${hoy}`, 'falta']
@@ -160,7 +166,8 @@ export function SelectorImagenes({ valor, hayChatGPT, voz, flow, onCambio }: { v
   const [pidiendo, setPidiendo] = useState<string | null>(null)
   const cuenta = voz.estado?.cuenta || flow.estado?.cuentas.length
   const falta = !!valor && valor !== IMAGEN_CHATGPT && flow.estado?.derechos === false
-  const label = voz.estado?.conectando ? `Imágenes: entra con Google en ${voz.estado.navegador}…` : valor === IMAGEN_CHATGPT ? 'Imágenes: ChatGPT' : valor ? `Imágenes: ${valor}` : 'Imágenes: sin generar'
+  const nombre = valor === IMAGEN_GEMINI ? 'Gemini' : valor
+  const label = voz.estado?.conectando ? `Imágenes: entra con Google en ${voz.estado.navegador}…` : valor === IMAGEN_CHATGPT ? 'Imágenes: ChatGPT' : valor ? `Imágenes: ${nombre}` : 'Imágenes: sin generar'
   return (
     <>
       <Picker
@@ -171,7 +178,8 @@ export function SelectorImagenes({ valor, hayChatGPT, voz, flow, onCambio }: { v
         disabled={!voz.estado || voz.estado.conectando}
         groups={[
           ...(hayChatGPT ? [{ label: 'ChatGPT', options: [{ value: IMAGEN_CHATGPT, label: 'ChatGPT' }] }] : []),
-          { label: 'Google Flow · gratis', options: cuenta ? MODELOS_IMAGEN.map((m) => ({ value: m, label: m })) : [{ value: CONECTAR, label: 'Conectar tu cuenta de Google…' }] }
+          ...(cuenta ? [{ label: 'Google Gemini · gratis', options: [{ value: IMAGEN_GEMINI, label: 'Gemini' }] }] : []),
+          { label: 'Google Flow · gratis', options: cuenta ? MODELOS_IMAGEN.map((m) => ({ value: m, label: m })) : [{ value: CONECTAR, label: 'Conectar tu cuenta de Google (Flow y Gemini)…' }] }
         ]}
         onChange={(v) => {
           if (v === CONECTAR) voz.conectar()

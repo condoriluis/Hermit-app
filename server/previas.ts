@@ -88,7 +88,8 @@ export function previas(dir: string, cards: () => Card[], sessions: Sessions) {
 
     const todas: Record<string, Previa> = {}
     const lista = cards()
-    const nombres = await Promise.all(lista.map(async (c) => [c.id, esDeVideo(c) ? await previa(c) : undefined] as const))
+    // La card con `muestra` (la imagen generada de su estilo) no gasta FFmpeg en su video: los videos se ven en su página.
+    const nombres = await Promise.all(lista.map(async (c) => [c.id, esDeVideo(c) && !c.muestra ? await previa(c) : undefined] as const))
     for (const [id, n] of nombres) if (n) todas[id] = { tipo: 'video', video: `/api/previas/${n}.mp4`, cuadro: `/api/previas/${n}.jpg` }
     // Una card que genera imágenes enseña la última; una de artículos, la portada del último. Sin copiarlas: se sirven con
     // `/api/piezas/archivo`.
@@ -102,6 +103,9 @@ export function previas(dir: string, cards: () => Card[], sessions: Sessions) {
         if (ultimo?.portada) todas[c.id] = { tipo: 'imagen', imagen: `/api/piezas/archivo?ruta=${encodeURIComponent(ultimo.portada)}&t=${Math.round(ultimo.t)}` }
       }
     }
+    // La muestra del estilo (`Card.muestra`, un archivo de web/public) manda siempre: es la imagen con la que se
+    // reconoce la card; sus videos e imágenes reales se ven al abrirla.
+    for (const c of lista) if (c.muestra) todas[c.id] = { tipo: 'imagen', imagen: `/${c.muestra.replace(/^\/+/, '')}` }
     // Las de videos que ya no son los últimos sobran.
     const usadas = new Set(nombres.map(([, n]) => n).filter((n): n is string => !!n))
     try {

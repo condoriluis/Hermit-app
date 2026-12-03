@@ -1,1 +1,1 @@
-Hermit 0.7.1: las imágenes pueden salir por Gemini —gratis y sin gastar créditos de Flow— desde el menú Imágenes del compositor, y cada estilo de video estrena su imagen de muestra en la card
+Hermit 0.7.2: la app abre más rápido —las cuentas de los agentes se leen una sola vez y se comparten por toda la interfaz, las muestras del estante aparecen sin espera y Flow deja de preguntar con la ventana oculta— sin cambiar nada de cómo trabajas

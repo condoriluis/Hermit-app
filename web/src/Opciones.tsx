@@ -23,7 +23,7 @@ import { useRequisitos, Herramientas } from './OpcionesRequisitos'
 import { Avisos } from './OpcionesAvisos'
 import './Opciones.css'
 
-export { CuentaClaude, CuentaChatGPT, CuentaOpenCode, CuentaAgente, OTROS_AGENTES, useCuentasConectadas, useSinClaude } from './OpcionesCuentas'
+export { CuentaClaude, CuentaChatGPT, CuentaOpenCode, CuentaAgente, OTROS_AGENTES, useCuentasConectadas, sinClaudeDe } from './OpcionesCuentas'
 export { Requisitos } from './OpcionesRequisitos'
 
 /**

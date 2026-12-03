@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { type CuentaClaude as Cuenta, type EstadoAgente, type LimitesClaude, type Model, type VersionClaude } from '../../shared/types'
 import { type Proveedor, proveedorDe } from '../../shared/providers'
 import { api } from './api'
+import { leerCuenta, ponerCuenta } from './cuentas'
 import { Arranque } from './Arranque'
 import { Interruptor } from './OpcionesBase'
 import { Picker } from './Composer'
@@ -18,17 +19,17 @@ function useCuenta(fresco = false, proveedor = 'claude') {
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState('')
 
-  // El servidor recuerda la cuenta conectada; `fresco` (Opciones) le pide mirarla otra vez.
-  const leer = (de = '') => api<Cuenta>(`/api/${proveedor}/cuenta${de}`).then(setCuenta, (e) => setError(e.message))
-  useEffect(() => void leer(fresco ? '?fresco' : ''), [])
+  // La lectura se comparte entre componentes (`cuentas.ts`): `fresco` (Opciones) la fuerza, el resto vale la de hace
+  // menos de un minuto — abrir la app ya no la pide una vez por cada quien.
+  useEffect(() => void leerCuenta(proveedor, fresco).then(setCuenta, (e: Error) => setError(e.message)), [fresco, proveedor])
 
   // Mientras autorizas en el navegador, se mira cada dos segundos si ya entraste.
   const conectando = !!cuenta?.conectando
   useEffect(() => {
     if (!conectando) return
-    const id = setInterval(() => leer(), 2000)
+    const id = setInterval(() => void leerCuenta(proveedor).then(setCuenta, (e: Error) => setError(e.message)), 2000)
     return () => clearInterval(id)
-  }, [conectando])
+  }, [conectando, proveedor])
   // Al entrar, el inicio vuelve a mirar qué cuentas hay (`useSoloChatGPT`).
   const antes = useRef<boolean>(undefined)
   useEffect(() => {
@@ -41,7 +42,11 @@ function useCuenta(fresco = false, proveedor = 'claude') {
     setOcupado(true)
     setError('')
     return api<Cuenta>(ruta, datos)
-      .then((cuenta) => { setCuenta(cuenta); return cuenta })
+      .then((cuenta) => {
+        ponerCuenta(proveedor, cuenta)
+        setCuenta(cuenta)
+        return cuenta
+      })
       .catch((e) => setError(e.message))
       .finally(() => setOcupado(false))
   }
@@ -190,9 +195,9 @@ export function useCuentasConectadas(models: Model[] = []): CuentasConectadas {
     const leer = async () => {
       try {
         const [claude, codex, opencode] = await Promise.all([
-          api<Cuenta>('/api/claude/cuenta').catch(() => null),
-          api<Cuenta>('/api/codex/cuenta').catch(() => null),
-          api<Cuenta>('/api/opencode/cuenta').catch(() => null)
+          leerCuenta('claude').catch(() => null),
+          leerCuenta('codex').catch(() => null),
+          leerCuenta('opencode').catch(() => null)
         ])
         if (!vivo) return
         const lista: Proveedor[] = []
@@ -237,8 +242,7 @@ export function useCuentasConectadas(models: Model[] = []): CuentasConectadas {
  * tenga modelos (solo los tiene con su cuenta). «Optimizado» se midió con Claude y no podría empezar. Se vuelve a mirar
  * al conectar una cuenta.
  */
-export function useSinClaude(models: Model[] = []) {
-  const { conectados, cargando, activo } = useCuentasConectadas(models)
+export function sinClaudeDe({ conectados, cargando, activo }: CuentasConectadas): Proveedor | false | undefined {
   if (cargando) return undefined
   if (conectados.includes('claude')) return false
   return activo ?? false
@@ -284,7 +288,7 @@ function Bajando({ a }: { a?: EstadoAgente }) {
  * bienvenida, solo mientras falte la cuenta.
  */
 export function CuentaOpenCode({ aviso = false, onFalta }: { aviso?: boolean; onFalta?(falta?: boolean): void }) {
-  const c = useCuenta(true, 'opencode')
+  const c = useCuenta(!aviso, 'opencode')
   const { agentes, error } = useAgentes(c.ocupado)
   const a = agentes?.opencode
   const version = useVersion('opencode', !aviso, a?.instalado)
@@ -498,7 +502,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
  */
 export function CuentaAgente({ p, aviso = false, onFalta }: { p: OtroAgente; aviso?: boolean; onFalta?(falta?: boolean): void }) {
   const o = OTROS[p]
-  const c = useCuenta(true, p)
+  const c = useCuenta(!aviso, p)
   const { agentes, error } = useAgentes(c.ocupado || !!c.cuenta?.conectando)
   const a = agentes?.[p]
   const version = useVersion(p, !aviso, a?.instalado)
@@ -668,7 +672,7 @@ function AvisoClaude({ onFalta }: { onFalta?(falta?: boolean): void }) {
  * como Claude Code: la cuenta con su menú, la versión y los límites del plan.
  */
 export function CuentaCodex({ aviso = false, onFalta }: { aviso?: boolean; onFalta?(falta?: boolean): void }) {
-  const c = useCuenta(true, 'codex')
+  const c = useCuenta(!aviso, 'codex')
   const { agentes } = useAgentes(c.ocupado)
   const llave = useLlave(c, 'codex')
   const version = useVersion('codex', !aviso, agentes?.codex.instalado)

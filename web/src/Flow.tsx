@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { COSTO_VIDEO, FALLO_LECTURA, IMAGEN_CHATGPT, IMAGEN_GEMINI, MODELOS_IMAGEN, OPCIONES_CLIPS, PERMISO_CREDITOS } from '../../shared/flow'
-import type { CuentaClaude, CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
+import type { CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api } from './api'
+import { leerCuenta } from './cuentas'
 import { encendido, notificar, sonar } from './avisos'
 import { Picker } from './Composer'
 import { Confirm } from './Confirm'
@@ -89,9 +90,13 @@ export function useFlow() {
   const [error, setError] = useState<string>()
   const recibir = (p: Promise<EstadoFlow>) => p.then((n) => (setEstado(n), setError(undefined)), (x: Error) => setError(x.message))
   useEffect(() => void recibir(api('/api/flow')), [])
-  const cada = estado?.pendientes?.length ? 2000 : estado?.agregando ? 2000 : estado?.leyendo ? 3000 : estado?.enFila ? 5000 : 10000
+  // Ocupado (algo genera o espera) se mira seguido; en vacío, cada medio minuto — y nada con la ventana escondida.
+  const cada = estado?.pendientes?.length ? 2000 : estado?.agregando ? 2000 : estado?.leyendo ? 3000 : estado?.enFila ? 5000 : 30_000
   useEffect(() => {
-    const t = setInterval(() => void recibir(api('/api/flow')), cada)
+    const leer = () => {
+      if (!document.hidden) void recibir(api('/api/flow'))
+    }
+    const t = setInterval(leer, cada)
     const onFocus = () => void recibir(api('/api/flow'))
     window.addEventListener('focus', onFocus)
     window.addEventListener('hermit-etapas', onFocus)
@@ -142,16 +147,12 @@ function comoEsta(c: CuentaEnFlow): [string, string] {
   return [`${c.deLaVoz ? 'Lista · la de la voz' : 'Lista'}${extra}`, '']
 }
 
-/** La cuenta de ChatGPT de hace poco: mirarla lanza Codex, y el compositor se abre a cada rato. */
-let chatgpt: { cuando: number; lectura: Promise<boolean> } | undefined
-
-/** Si hay una cuenta de ChatGPT conectada, de donde sale `codex exec`. */
+/** Si hay una cuenta de ChatGPT conectada, de donde sale `codex exec`. La lectura es la compartida de `cuentas.ts`. */
 export function useChatGPT(): boolean {
   const [hay, setHay] = useState(false)
   useEffect(() => {
-    if (!chatgpt || Date.now() - chatgpt.cuando > 60_000) chatgpt = { cuando: Date.now(), lectura: api<CuentaClaude>('/api/codex/cuenta').then((c) => c.conectada, () => false) }
     let vivo = true
-    void chatgpt.lectura.then((si) => vivo && setHay(si))
+    void leerCuenta('codex').then((c) => vivo && setHay(!!c?.conectada), () => vivo && setHay(false))
     return () => void (vivo = false)
   }, [])
   return hay

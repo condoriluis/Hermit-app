@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Card, Marcas, Model, Previa, Serie, SessionMeta, VideoHecho } from '../../shared/types'
 import { esDeVideo } from '../../shared/types'
 import { api } from './api'
-import { CuentaClaude, Requisitos, useCuentasConectadas, useSinClaude } from './Opciones'
+import { CuentaClaude, Requisitos, sinClaudeDe, useCuentasConectadas } from './Opciones'
 import { AvisoEquipo } from './Equipo' // tu equipo
 import { VideoDe } from './MisVideos'
 import { Rejilla } from './Piezas'
@@ -112,8 +112,9 @@ export function NewSession(props: {
   const [avanzados, setAvanzados] = useStored<Record<string, Avanzado>>('modelos', {})
   // Sin Claude, lo medido no podría empezar: sin elección tuya, la card va en «Avanzado» con ChatGPT, con OpenCode o con
   // el primer modelo del agente que tengas.
-  const sinClaude = useSinClaude(models)
-  const { conectados } = useCuentasConectadas(models)
+  const cuentas = useCuentasConectadas(models)
+  const { conectados } = cuentas
+  const sinClaude = sinClaudeDe(cuentas)
   const avanzado = avanzados[card.id] ?? (sinClaude === 'codex' ? CON_CHATGPT : sinClaude === 'opencode' ? conOpenCode(models) : sinClaude ? conPrimero(models, sinClaude) : undefined)
   const { choice, tareas } = useMemo(() => elegirModelos(card.modelos, models, avanzado, lastChoice(models), conectados), [card.modelos, models, avanzado, conectados])
   function cambiarModelos(a: Avanzado | undefined) {

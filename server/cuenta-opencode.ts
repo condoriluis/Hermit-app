@@ -24,7 +24,16 @@ type Cuenta = CuentaClaude & { cambio?: boolean }
 
 export const conectandoOpenCode = () => (intento || iniciando ? 'Se está conectando la cuenta de OpenCode. Termina de autorizarla primero.' : null)
 
-export async function cuentaOpenCode(): Promise<Cuenta> {
+/** Las lecturas simultáneas comparten un viaje: cada una abriría (o despertaría) el `opencode serve` para lo mismo. */
+let lectura: Promise<Cuenta> | undefined
+export function cuentaOpenCode(): Promise<Cuenta> {
+  lectura ??= leer().finally(() => {
+    lectura = undefined
+  })
+  return lectura
+}
+
+async function leer(): Promise<Cuenta> {
   // Sin el programa (aún no se bajó, `server/agentes.ts`) no hay cuenta: mirarla no lo baja; conectarla, sí.
   if (!rutaAgente('opencode')) return { conectada: false }
   let s: Awaited<ReturnType<typeof conexion>> | undefined

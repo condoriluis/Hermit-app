@@ -59,7 +59,17 @@ function estado(_app: string): Promise<{ loggedIn?: boolean; email?: string; sub
   })
 }
 
-export async function cuentaClaude(app: string, fresco = false): Promise<CuentaClaude> {
+/** Las lecturas simultáneas comparten un `claude auth status`: sin sesión, cada una lanzaba el programa. */
+let lectura: Promise<CuentaClaude> | undefined
+export function cuentaClaude(app: string, fresco = false): Promise<CuentaClaude> {
+  if (fresco) return mirar(app, fresco)
+  lectura ??= mirar(app).finally(() => {
+    lectura = undefined
+  })
+  return lectura
+}
+
+async function mirar(app: string, fresco = false): Promise<CuentaClaude> {
   if (llaveEnUso('claude')) return conLlave('claude')
   if (conectada && !fresco && !login) return conectada
   const s = await estado(app)

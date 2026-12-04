@@ -45,6 +45,7 @@
 import type { VersionLiberable } from '../../shared/types.ts'
 import { comunidad, creditos } from './comunidad.ts'
 import { datos, descarga, panel, visita } from './estadisticas.ts'
+import { dictado, olvidarDictado } from './dictado.ts'
 
 export interface Env {
   DB: D1Database
@@ -81,6 +82,15 @@ export interface Env {
   GOOGLE_REFRESH_TOKEN?: string
   /** La cuenta Gmail que los manda: `Hermit <esa-cuenta>`. */
   GOOGLE_EMAIL_ADDRESS?: string
+  /**
+   * Las llaves de Deepgram de Hermit para el dictado de quien apoya (`dictado.ts`): `DEEPGRAM_API_KEY` y, si hay más,
+   * `DEEPGRAM_API_KEY_2`, `_3`… (con rol Admin u Owner, que dejan leer el saldo). `DICTADO_MINUTOS` es el tope de cada
+   * quien al día (30 si no se pone) y `DICTADO_SALDO_MINIMO`, el saldo en dólares por debajo del que una llave se da
+   * por agotada (0.05 si no se pone).
+   */
+  DEEPGRAM_API_KEY?: string
+  DICTADO_MINUTOS?: string
+  DICTADO_SALDO_MINIMO?: string
 }
 
 /** `gratis`: un lugar gratis de por vida, de cuando Hermit se vendía; `cuenta`: una cuenta gratis, sin apoyo. */
@@ -328,6 +338,7 @@ export default {
   async scheduled(_evento: ScheduledController, env: Env, ctx: ExecutionContext) {
     ctx.waitUntil(avisarCobros(env).catch((e) => console.error('Avisos de cobro', e instanceof Error ? e.message : e)))
     ctx.waitUntil(env.DB.prepare('DELETE FROM cupos WHERE creado < ?').bind(new Date(Date.now() - 2 * DIA).toISOString()).run())
+    ctx.waitUntil(olvidarDictado(env).catch((e) => console.error('Uso del dictado', e instanceof Error ? e.message : e)))
   }
 } satisfies ExportedHandler<Env>
 
@@ -371,6 +382,7 @@ async function atender(req: Request, env: Env, ctx: ExecutionContext, url: URL):
     if (req.method === 'POST' && url.pathname === '/cancelar') return await cancelar(env, await cuerpo(req))
     if (req.method === 'POST' && url.pathname === '/pago') return await pago(env, await cuerpo(req))
     if (req.method === 'POST' && url.pathname === '/admin/apoyo') return await apoyoManual(req, env)
+    if (url.pathname === '/dictado' || url.pathname.startsWith('/dictado/')) return await dictado(req, env, ctx, url)
     if (url.pathname === '/comunidad' || url.pathname.startsWith('/comunidad/')) return await comunidad(req, env, url)
     // Las estadísticas de la página y de las descargas (src/estadisticas.ts): `/mide` es público, el panel pide la llave.
     if (req.method === 'POST' && url.pathname === '/mide') return await visita(req, env)
@@ -437,7 +449,7 @@ export async function liberar(env: Env, liberar: boolean): Promise<VersionLibera
  * Si quien pregunta apoya hoy: la app manda su clave y su computadora (`x-hermit-clave`, `x-hermit-equipo`), y la clave
  * es de un apoyo vigente (mensual, anual o un lugar gratis de por vida), en esa computadora.
  */
-async function apoya(req: Request, env: Env): Promise<boolean> {
+export async function apoya(req: Request, env: Env): Promise<boolean> {
   const clave = (req.headers.get('x-hermit-clave') ?? '').replace(/\s+/g, '').toUpperCase()
   const equipo = req.headers.get('x-hermit-equipo') ?? ''
   if (!CLAVE.test(clave) || !EQUIPO.test(equipo)) return false
@@ -449,7 +461,7 @@ async function apoya(req: Request, env: Env): Promise<boolean> {
 
 /** La llave de publicar: la del creador. Con ella, siempre la última versión. */
 const conLlave = (req: Request, env: Env) => !!env.PUBLICAR && iguales(req.headers.get('authorization') ?? '', `Bearer ${env.PUBLICAR}`)
-const delCreador = (req: Request, env: Env) => conLlave(req, env)
+export const delCreador = (req: Request, env: Env) => conLlave(req, env)
 
 /**
  * La versión que le toca a quien pregunta: la última, o la anterior si la última todavía es solo de quien apoya; entonces

@@ -54,4 +54,20 @@
 
   --radio: 10px;
   --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
+
+  /* Alias para las hojas del estudio de Imágenes (EstudioImagenes.css): en Sloth son variables propias o de su
+     tema Cristal; aquí todo es el acento menta y el panel de siempre. */
+  --suave: color-mix(in srgb, var(--muted) 35%, var(--text));
+  --gris-300: var(--muted);
+  --gris-950: var(--bg);
+  --radio-tarjeta: 14px;
+  --cristal-fondo: var(--panel);
+  --cristal-borde: var(--line);
+  --cristal-reflejo: none;
+  --cristal-fondo-flotante: var(--panel);
+  --cristal-sombra-flotante: 0 16px 36px color-mix(in srgb, var(--bg) 65%, transparent);
+  --acento-imagen: var(--accent);
+  --acento-modelo: var(--accent);
+  --acento-codex: var(--accent);
+  --acento-voz: var(--accent);
 }

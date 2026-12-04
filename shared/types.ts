@@ -366,7 +366,7 @@ export type AgentEvent =
    * sabe (se cortó antes de que el SDK lo diera, es el primer turno tras retomar la sesión o el modelo no tiene precio).
    */
   /** `relevo`: la sesión del agente ya no sirve; el hilo sigue en otra con un resumen, sola (`sigue`) o con el siguiente mensaje. */
-  | { t: 'turn_end'; at: number; ok: boolean; error?: string; costUsd?: number; tokens?: Tokens; caida?: boolean; relevo?: 'sigue' | 'espera' }
+  | { t: 'turn_end'; at: number; ok: boolean; error?: string; costUsd?: number; tokens?: Tokens; caida?: boolean; relevo?: 'sigue' | 'espera'; model?: string }
   | { t: 'info'; text: string }
   /** El agente tarda en arrancar: `dura`, lo que se espera en ms, desde `desde`. `listo`: ya arrancó. El fin del turno también lo acaba. */
   | { t: 'arranque'; nombre: string; desde: number; dura: number; listo?: boolean }
@@ -405,6 +405,12 @@ export interface SessionMeta {
   running: boolean
   /** Fuera de la lista de la barra lateral, sin borrarse. */
   archived?: boolean
+  /** La carpeta de «Proyectos» donde va en la barra lateral, por su nombre. Sin ella, va por fecha. */
+  proyecto?: string
+  /** El chat de una imagen del estudio (`server/flow/hilo-imagen.ts`), por su imagen de partida: no se le escribe. */
+  imagenEstudio?: string
+  /** Las carpetas que un hilo generó dentro de `cwd` (las de sus videos): las que un borrado tiene que mirar. */
+  carpetasGeneradas?: string[]
   /** Las tareas en segundo plano que siguen vivas, por su descripción. */
   background?: string[]
   /** Si es un video de un lote: cuál es, de cuántos, y la carpeta que le tocó dentro de `cwd`. */
@@ -1248,6 +1254,23 @@ export interface AvisoComunidad {
   leido: boolean
 }
 
+/** `/api/admin/dictado`, solo del creador: lo que se ha dictado con las llaves de Deepgram del cobro. */
+export interface PanelDictado {
+  /** El tope de cada quien al día, en minutos (el creador no tiene). */
+  tope: number
+  /** El primer día del periodo y hoy (`YYYY-MM-DD`). */
+  desde: string
+  hoy: string
+  /** Los dictados abiertos ahora mismo. */
+  enCurso: number
+  /** Cada llave: su saldo en dólares, desde cuándo está agotada y lo que Deepgram cuenta en el periodo; `null` si no se pudo leer. */
+  llaves: { nombre: string; fin: string; saldo: number | null; agotada: string | null; segundos: number | null; peticiones: number | null }[]
+  /** Los días con algo dictado, del más nuevo al más viejo. */
+  dias: { dia: string; segundos: number; personas: number }[]
+  /** Quien dictó, de quien más a quien menos; el creador es `creador`, sin correo. */
+  personas: { externo: string; email: string | null; segundos: number; hoy: number; dias: number; ultimo: string }[]
+}
+
 /** `/api/comunidad/liberar`, solo del creador: la última versión de un sistema y, mientras es solo de quien apoya, desde cuándo será de todos. */
 export interface VersionLiberable {
   so: 'windows' | 'mac' | 'mac-arm64' | 'linux'
@@ -1594,6 +1617,8 @@ export interface CuentaEnFlow {
   deLaVoz: boolean
   generando: boolean
   descansa?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' | 'navegador' | 'limite'; veces?: number; dicho?: string }
+  /** Solo para Google Vids: su cupo va aparte del de Flow, y su descanso también (`descansosVids` del servidor). */
+  descansaVids?: { hasta: number; motivo: 'creditos' | 'frenada' | 'sesion' }
   saldo?: SaldoFlow
   queda?: { creditos: number; piso: boolean }
   hoy: GastoFlow
@@ -1607,6 +1632,8 @@ export interface CuentaEnFlow {
 export interface SaldoFlow {
   creditos: number
   renueva?: number
+  /** En una cuenta de pago, cuándo vuelven los de su plan; los 50 de cada día le llegan aparte (`Saldo`). */
+  delMes?: number
   leido: number
   maximo?: number
 }
@@ -1641,6 +1668,8 @@ export interface TrabajoFlow {
   motor?: 'gemini'
   /** Solo en Omni: la resolución elegida. Veo va siempre en 720p. */
   resolucion?: string
+  /** Solo en Google Vids: lo que dura el clip, de 3 a 15 s. Los de Flow duran 8. */
+  segundos?: number
   /** La cuenta de Google con que se genera o se generó. */
   cuenta?: string
   archivo?: string

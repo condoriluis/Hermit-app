@@ -2,8 +2,7 @@ import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { esOutlier, idiomaDe } from '../../shared/ideas.ts'
 import type { Temas, Transcripcion, VideoYT } from '../../shared/types.ts'
 import { guardar } from '../disco.ts'
@@ -26,7 +25,10 @@ import { Detenido } from './youtube.ts'
  * la investigación sigue.
  */
 
-const PROCESOS = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'), 'python', 'procesos')
+// La carpeta de los procesos de Python, junto a la app: en el repo es la raíz y en la app instalada `app/` (donde el
+// servidor corre con ese cwd). Por `import.meta.url` no vale: empaquetado, este archivo va dentro de server/index.mjs
+// y la ruta quedaba un nivel más arriba, donde no existe `python/procesos` (spawn ENOENT al agrupar temas).
+const PROCESOS = join(process.env.HERMIT_APP ?? process.cwd(), 'python', 'procesos')
 const MODELOS = join(process.env.APPDATA ?? '', 'youtube', 'modelos')
 /** El modelo de `vectores.py` (`MODELO`): unos vectores de otro no se mezclan con los suyos. */
 const MODELO = 'intfloat/multilingual-e5-small@614241f6'

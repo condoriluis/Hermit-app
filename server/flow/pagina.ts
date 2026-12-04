@@ -14,16 +14,19 @@ import { AVISO_FRENADA, creditosDe, esFalloDeNavegador, FORMATOS_IMAGEN, FORMATO
  * un chat con un agente, que decide por su cuenta y no da el costo: por eso `ANCHO`.
  *
  * Un video se hace en uno de dos modos del panel: «Ingredientes» (texto y, si hay, referencias: los personajes) o
- * «Fotogramas» (empieza en una imagen y, si se pide, acaba en otra). Los dos aceptan los cuatro modelos y cuestan igual
- * (comprobado el 3 de noviembre de 2026: Omni Flash 6, Lite 10, Fast 20, Quality 100). Los huecos de los fotogramas se
- * vacían al recargar el proyecto, y cada pedido lo recarga.
+ * «Fotogramas» (empieza en una imagen y, si se pide, acaba en otra). Los dos aceptan todos los modelos y cuestan igual
+ * (comprobado el 3 de diciembre de 2026, sin generar: Lite 10, Omni 1.2 Flash 24 en 720p y 8 en 360p; las imágenes, 0;
+ * Veo sale siempre en 720p y Omni, si no se elige, en 360p). Los huecos de los fotogramas se vacían al recargar el
+ * proyecto, y cada pedido lo recarga.
  */
 
 /** Flow no empezó a generar, así que no gastó: el pedido puede ir a otra cuenta. `sesion` es si acabó en la de entrar. */
 export class SinEmpezar extends Error {
   constructor(
     mensaje: string,
-    readonly sesion = false
+    readonly sesion = false,
+    /** Lo que dijo la página al no empezar (el aviso de Vids, por ejemplo): no decide el motivo, lo matiza. */
+    readonly aviso = ''
   ) {
     super(mensaje)
   }
@@ -172,15 +175,24 @@ async function intentoSaldo(page: Page): Promise<{ saldo: Saldo | null; texto?: 
   const boton = page.locator('.header-user-button').first()
   await boton.waitFor({ state: 'visible', timeout: 30_000 })
   await boton.click({ timeout: 15_000 })
-  const suyo = page.locator('mat-icon:text-is("movie_filter_auto")').first()
+  // Los dos renglones de créditos: los de Google Flow (`movie_filter_auto`) y los de IA comprados (`credit-token-img`),
+  // que solo salen si la cuenta los tiene. Con solo el primero, una de pago sin créditos de Flow no se leía.
+  const suyo = page.locator('mat-icon:text-is("movie_filter_auto"), img.credit-token-img').first()
   if (!(await suyo.waitFor({ timeout: 10_000 }).then(() => true, () => false))) {
     await cerrarDialogoUsuario(page)
     return { saldo: null, fallo: 'el menú de la cuenta no llegó a abrirse' }
   }
   const texto = await suyo.evaluate((d) => {
-    let e = d as HTMLElement
-    for (let i = 0; i < 4 && e.parentElement && !/\d.*\n.*\d/.test(e.innerText); i++) e = e.parentElement
-    return e.innerText
+    // Los iconos del mismo menú, y de cada uno su renglón: sube hasta dar con el número.
+    const menu = d.closest('[role=dialog]') ?? document.body
+    const iconos = [...menu.querySelectorAll<HTMLElement>('mat-icon, img.credit-token-img')].filter((i) => i.tagName === 'IMG' || i.textContent?.trim() === 'movie_filter_auto')
+    const renglones = new Set<HTMLElement>()
+    for (const icono of iconos) {
+      let e = icono
+      for (let i = 0; i < 2 && e.parentElement && !/\d/.test(e.innerText); i++) e = e.parentElement
+      renglones.add(e)
+    }
+    return [...renglones].map((e) => e.innerText).join('\n')
   })
   await cerrarDialogoUsuario(page)
   return { saldo: saldoDe(texto, Date.now()), texto }
@@ -188,7 +200,8 @@ async function intentoSaldo(page: Page): Promise<{ saldo: Saldo | null; texto?: 
 
 /**
  * Lo que le queda a la cuenta, del menú que abre su botón arriba a la derecha («Detalles de la cuenta»), en la página que
- * esté (el inicio o un proyecto). Su renglón lleva el icono `movie_filter_auto`. `null` si no lo dice; con `diag` queda
+ * esté (el inicio o un proyecto). Sus renglones llevan el icono `movie_filter_auto` (los de Google Flow) y, si la cuenta
+ * tiene, `credit-token-img` (los de IA). `null` si no lo dice; con `diag` queda
  * en `dicho` en qué paso falló o qué texto no se pudo leer, para que el error diga la causa y no un «sin leer» mudo.
  * Un menú que no abrió se intenta otra vez (un aviso o un clic tapado son pasajero); uno que abrió y no se entendió, no.
  */
@@ -301,6 +314,21 @@ async function ponerSegundos(page: Page, segundos: number) {
   throw new Error(`No pude poner el video en ${segundos} s en Flow. No se generó nada.`)
 }
 
+/**
+ * Elige `modelo` en el menú de modelos ya abierto. Si Flow ya no lo tiene (el 5 de diciembre de 2026 quitó Veo 3.1 Fast,
+ * Quality y Omni 1.1), falla diciendo cuáles hay: si no, el clic vencía, parecía la red y se reintentaba en vano.
+ */
+export async function elegirModelo(page: Page, modelo: string) {
+  const opciones = page.getByRole('menuitem')
+  await opciones.first().waitFor({ timeout: 10_000 })
+  const suya = opciones.filter({ hasText: modelo }).first()
+  if (await suya.count()) return suya.click({ timeout: 10_000 })
+  // Cada opción es su nombre y, debajo, un aviso («Dejará de estar disponible…»); el 🍌 de Nano Banana va antes.
+  const hay = (await opciones.allInnerTexts()).map((t) => t.trim().split('\n')[0].replace(/^[^\p{L}\p{N}]+/u, '').trim())
+  await page.keyboard.press('Escape')
+  throw new Error(`Flow ya no tiene ${modelo}. Hoy tiene: ${hay.join(', ')}. No se generó nada.`)
+}
+
 /** Elige en el panel del compositor lo pedido y devuelve lo que cuesta. Cierra el panel. */
 async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await despejar(page)
@@ -316,14 +344,12 @@ async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await radio((p.tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[p.formato]).click({ timeout: 10_000 })
   await page.getByRole('radio', { name: 'x1', exact: true }).click({ timeout: 10_000 })
   await page.locator('button:has(mat-icon:text-is("arrow_drop_down"))').first().click({ timeout: 10_000 })
-  await page.getByRole('menuitem').filter({ hasText: p.modelo }).first().click({ timeout: 10_000 })
-  // Omni enseña además la resolución (sin elegirla, 360p) y la duración: se eligen siempre, y 8 s como Veo. En 1.1 la
-  // duración son botones (4 a 10 s); en 1.2, una barra (3 a 10 s).
+  await elegirModelo(page, p.modelo)
+  // Omni enseña además la resolución (sin elegirla, 360p) y la duración, una barra de 3 a 10 s: se eligen siempre, y 8 s
+  // como Veo.
   if (p.resolucion) {
     await page.getByRole('radio', { name: p.resolucion, exact: true }).click({ timeout: 10_000 })
-    const boton = page.getByRole('radio', { name: /^8\s*s$/ })
-    if (await boton.count()) await boton.click({ timeout: 5000 })
-    else await ponerSegundos(page, 8)
+    await ponerSegundos(page, 8)
   }
   // El costo se rehace tras elegir: se lee cuando dos lecturas seguidas coinciden.
   const panel = () =>
@@ -478,8 +504,9 @@ export async function prepararEnFlow(page: Page, proyecto: string | undefined, p
  * otro si lo demás falla. `saldoAntes` es el saldo leído antes de preparar (en el inicio de Flow), para medir lo que gastó
  * un rechazo: no se vuelve a abrir el menú de la cuenta justo antes de enviar, porque su panel tapa el compositor.
  */
-export async function generarEnFlow(b: Browser, page: Page, proyecto: string | undefined, p: PedidoFlow, carpeta: string, alEntrar: (proyecto: string) => void, saldoAntes: Saldo | null = null) {
+export async function generarEnFlow(b: Browser, page: Page, proyecto: string | undefined, p: PedidoFlow, carpeta: string, alEntrar: (proyecto: string) => void, saldoAntes: Saldo | null = null, alAvanzar?: (paso: 'configurar' | 'generar' | 'descargar') => void) {
   let creditos: number
+  alAvanzar?.('configurar')
   try {
     creditos = await prepararEnFlow(page, proyecto, p, alEntrar)
   } catch (e) {
@@ -518,6 +545,7 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     if (e instanceof SinEmpezar) throw e
     throw new SinEmpezar(`Flow no envió el prompt (${msg})${aviso}.`)
   }
+  alAvanzar?.('generar')
   try {
     await esperar(page, tarjeta, p.tipo, antes)
   } catch (e) {
@@ -525,5 +553,6 @@ export async function generarEnFlow(b: Browser, page: Page, proyecto: string | u
     const saldo = await leerSaldo(page).catch(() => null)
     throw new Rechazado(e.message, e.aviso, gastoDeRechazo(saldoAntes, saldo), saldo)
   }
+  alAvanzar?.('descargar')
   return { creditos, archivo: await bajar(page, b, tarjeta, carpeta) }
 }

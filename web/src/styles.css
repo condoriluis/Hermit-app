@@ -66,6 +66,8 @@ input, textarea, select { font: inherit; color: inherit; }
 
 /* overflow:hidden: lo que una página dibuje de más se corta aquí, nunca se monta sobre la barra de estado. */
 .main { position: relative; min-width: 0; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* Los avisos del chat nuevo (nacer en una carpeta de Proyectos), arriba a la derecha. */
+.avisos-nuevo { position: absolute; top: 14px; right: 18px; z-index: 2; display: flex; gap: 8px; align-items: center; }
 /* Acciones y avisos del encabezado del nuevo chat */
 .new-session-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; width: 100%; max-width: 1560px; margin: 0 auto; flex: none; }
 .new-session-head h1 { margin: 0 0 4px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
@@ -317,6 +319,47 @@ a.link-chip:hover { border-color: var(--accent); }
 .picker-option { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; padding: 6px 10px; border-radius: 7px; font-size: 13px; text-align: left; white-space: nowrap; color: var(--text); }
 .picker-option:hover { background: var(--panel-2); }
 .picker-option.on { color: var(--accent); background: var(--accent-soft); }
+.picker-detalle { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.picker-option.on .picker-detalle { color: inherit; }
+.picker-detalle + svg { margin-left: -4px; }
+/* El buscador de una lista larga se queda arriba mientras la lista corre debajo. */
+.picker-buscar { position: sticky; top: -4px; z-index: 1; display: block; width: calc(100% + 8px); margin: -4px -4px 4px; padding: 9px 14px; border: 0; border-bottom: 1px solid var(--line); border-radius: 12px 12px 0 0; background: var(--panel); font-size: 13px; outline: none; }
+.picker-buscar::placeholder { color: var(--muted); }
+/* Los modelos de cada proveedor, bajo su logo. */
+.picker-group[data-proveedor] .picker-label { display: flex; align-items: center; gap: 7px; }
+.picker-label .logo.chico { width: 18px; height: 18px; border-radius: 5px; }
+.picker-label .logo.chico svg { width: 11px; height: 11px; }
+.picker-label .logo.chico img { width: 13px; height: 13px; }
+.picker-modelo-logo { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.picker-modelo-logo > .logo { flex: none; }
+/* La ayuda de una opción (`ayuda` del Picker, Ayuda.tsx): junto a la lista, al pasar por su botón de información. */
+.picker-vista-ayuda {
+  position: fixed; inset: auto; margin: 0; box-sizing: border-box; max-height: calc(100dvh - 24px);
+  padding: 12px; border: 1px solid var(--line); border-radius: 12px;
+  color: var(--text); background: var(--panel); box-shadow: 0 12px 32px var(--shadow); overflow: auto;
+}
+/* El botón «?» de la ayuda (Ayuda.tsx). */
+.boton-ayuda { display: grid; place-items: center; width: 28px; height: 28px; flex: none; border-radius: 7px; color: var(--muted); }
+.boton-ayuda svg { width: 15px; height: 15px; }
+.boton-ayuda:is(:hover, :focus-visible) { color: var(--text); background: var(--panel-2); }
+.boton-ayuda:focus-visible { outline: 1px solid var(--text); outline-offset: -2px; }
+/* El dictado del compositor (Dictado.tsx): solo sale a quien puede usarlo (`/api/dictado`). */
+.dictado { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.dictado > span { max-width: 230px; font-size: 12px; overflow-wrap: anywhere; }
+.dictado-boton { display: grid; place-items: center; width: 34px; height: 34px; flex: none; border-radius: 50%; color: var(--text); background: var(--cristal-fondo); border: 1px solid color-mix(in srgb, var(--acento-modelo) 40%, var(--line)); box-shadow: var(--cristal-reflejo); transition: transform 150ms; }
+.dictado-boton .ico { width: 17px; height: 17px; }
+.dictado-boton.grabando { color: var(--acento-modelo, var(--text)); border-color: var(--acento-modelo, var(--line)); background: linear-gradient(145deg, color-mix(in srgb, var(--acento-modelo, var(--text)) 22%, transparent), transparent), var(--cristal-fondo); }
+.dictado-boton:active { transform: scale(.95); }
+.dictado-ondas { display: flex; align-items: center; gap: 2px; height: 18px; }
+.dictado-ondas i { width: 2px; height: 18px; border-radius: 2px; background: currentColor; transform: scaleY(.14); }
+.dictado-giro { width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dictado-girar 900ms steps(12) infinite; }
+.dictado-boton:is(.preparando, .transcribiendo):disabled { opacity: 1; color: var(--acento-modelo); }
+@keyframes dictado-girar { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .dictado-ondas i, .dictado-giro { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dictado-boton { transition: none; } }
+/* El chat de una imagen del estudio: sus prompts largos no desbordan la burbuja. */
+.historial-imagen :is(.bubble, .md pre) { overflow-wrap: anywhere; }
+.historial-imagen .md pre { white-space: pre-wrap; }
 .picker-menu.down { bottom: auto; top: calc(100% + 8px); animation-name: drop; }
 /* El formato del video: el icono es el cuadro con su proporción real (9:16 o 16:9), en el menú y en el disparador. */
 .formato-ico { flex: none; display: inline-block; border: 1.5px solid var(--muted); border-radius: 3px; background: var(--panel-2); }

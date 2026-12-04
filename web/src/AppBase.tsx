@@ -12,6 +12,7 @@ export type View =
   | { kind: 'ideas'; canalId?: string }
   | { kind: 'clips' } // clips de videos ajenos o propios
   | { kind: 'galeria'; tipo: TipoPieza; estilo?: string }
+  | { kind: 'imagenes'; imagenId?: string } // estudio de Imágenes, o el editor de una
   | { kind: 'modelos3d' } // modelos 3D
   | { kind: 'comunidad' } // comunidad
 
@@ -44,7 +45,7 @@ export const filled = (d?: Draft) => !!d && (!!d.text.trim() || !!d.images.lengt
 
 /** La vista sale del hash (#/s/<id>, #/d/<id>, #/new/<card>), así sobrevive a las recargas de cuando la app se edita sola. */
 export function readHash(): View {
-  const [, kind, id] = location.hash.split('/')
+  const [, kind, id, apartado] = location.hash.split('/')
   if (kind === 's' && id) return { kind: 'session', id }
   if (kind === 'd' && id) return { kind: 'draft', id }
   if (kind === 'opciones') return { kind: 'opciones', seccion: id || undefined }
@@ -54,6 +55,7 @@ export function readHash(): View {
   if (kind === 'mis-imagenes') return { kind: 'galeria', tipo: 'imagen' }
   if (kind === 'mis-articulos') return { kind: 'galeria', tipo: 'articulo' }
   if (kind === 'mis-presentaciones') return { kind: 'galeria', tipo: 'presentacion' }
+  if (kind === 'imagenes') return { kind: 'imagenes', imagenId: id === 'editar' ? apartado : undefined }
   if (kind === 'modelos-3d') return { kind: 'modelos3d' } // modelos 3D
   if (kind === 'comunidad' || kind === 'mejoras') return { kind: 'comunidad' } // comunidad (antes, Mejoras)
   return { kind: 'new', cardId: kind === 'new' ? id : undefined }
@@ -73,7 +75,11 @@ export function go(view: View) {
               ? '/clips'
               : view.kind === 'galeria'
                 ? `/${RUTA_GALERIA[view.tipo]}${view.tipo === 'video' && view.estilo ? `/${view.estilo}` : ''}`
-                : view.kind === 'modelos3d' // modelos 3D
+                : view.kind === 'imagenes'
+                  ? view.imagenId
+                    ? `/imagenes/editar/${view.imagenId}`
+                    : '/imagenes'
+                  : view.kind === 'modelos3d' // modelos 3D
                   ? '/modelos-3d'
                   : view.kind === 'comunidad' // comunidad
                     ? '/comunidad'

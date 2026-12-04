@@ -14,6 +14,7 @@ import { RadarOpciones } from './RadarOpciones' // radar
 import { ConNavegadorRedes, RedesOpciones } from './Redes' // redes
 import { YoutubeOpciones } from './Youtube'
 import { ArticulosOpciones } from './Articulos' // el blog de los artículos
+import { DictadoAdmin } from './DictadoAdmin' // el dictado con Deepgram, solo el creador
 import { FlowOpciones } from './Flow' // Google Flow
 import { useVoz, VozOpciones } from './Voz' // voz
 import { VENTA } from '../../shared/venta'
@@ -42,7 +43,7 @@ export function Opciones({ creador, onDone, seccion: inicial }: { creador: boole
   )
 }
 
-type Seccion = 'redes' | 'agentes' | 'voz' | 'flow' | 'articulos' | 'llaves' | 'radar' | 'avisos' | 'equipo' | 'herramientas' | 'apoyo' | 'ayuda'
+type Seccion = 'redes' | 'agentes' | 'voz' | 'flow' | 'articulos' | 'llaves' | 'dictado' | 'radar' | 'avisos' | 'equipo' | 'herramientas' | 'apoyo' | 'ayuda'
 
 function Ajustes({ creador, onDone, iniciando, onIniciando, seccion: inicial }: { creador: boolean; onDone(): void; iniciando: boolean; onIniciando(si: boolean): void; seccion?: string }) {
   const req = useRequisitos(true)
@@ -55,6 +56,7 @@ function Ajustes({ creador, onDone, iniciando, onIniciando, seccion: inicial }: 
     { id: 'flow', nombre: 'Google Flow', icono: 'play' },
     ...(!VENTA || creador ? [{ id: 'articulos' as const, nombre: 'Artículos', icono: 'documento' as const }] : []),
     ...(!VENTA || creador ? [{ id: 'llaves' as const, nombre: 'Llaves de API', icono: 'codigo' as const }] : []),
+    ...(!VENTA || creador ? [{ id: 'dictado' as const, nombre: 'Dictado', icono: 'microfono' as const }] : []),
     { id: 'radar', nombre: 'Radar', icono: 'radar' },
     { id: 'avisos', nombre: 'Avisos', icono: 'campana' },
     { id: 'equipo', nombre: 'Equipo', icono: 'personas' },
@@ -139,6 +141,11 @@ function Ajustes({ creador, onDone, iniciando, onIniciando, seccion: inicial }: 
               <Grupo titulo="Llaves de API">
                 <Llave id="youtube" />
                 <Llave id="meta" />
+              </Grupo>
+            )}
+            {seccion === 'dictado' && (!VENTA || creador) && (
+              <Grupo titulo="Dictado" nota="Cuánto se usa Deepgram con las llaves del cobro: lo que dicta cada quien al día y el saldo que queda en cada llave.">
+                <DictadoAdmin activa={seccion === 'dictado'} />
               </Grupo>
             )}
             {seccion === 'radar' && (

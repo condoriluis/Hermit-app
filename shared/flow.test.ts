@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { A_LA_VEZ, creditosDe, descansoNuevo, elegirCuenta, esFalloDeNavegador, esRechazoDeContenido, espacioEntrePedidos, gastoDeRechazo, IMAGEN_CHATGPT, imagenPosible, lineaClips, lineaImagenes, motivoDeDescanso, notaPagina, RECHAZOS_PARA_BLOQUEAR, RECUERDA_RECHAZO, saldoDe, saldoDeRpc, saldoVigente, tipoDeArchivo, type UsoCuenta } from './flow.ts'
+import { A_LA_VEZ, creditosDe, descansoNuevo, descansoVids, elegirCuenta, esFalloDeNavegador, esRechazoDeContenido, esVids, espacioEntrePedidos, gastoDeRechazo, IMAGEN_CHATGPT, imagenPosible, INGREDIENTES_VIDS, lineaClips, lineaImagenes, MODELO_VIDS, MODELOS_VIDEO, motivoDeDescanso, motivoDeVids, notaPagina, OPCIONES_CLIPS, precioClip, RECHAZOS_PARA_BLOQUEAR, RECUERDA_RECHAZO, saldoDe, saldoDeRpc, saldoVigente, SEGUNDOS_VIDS, tipoDeArchivo, type UsoCuenta } from './flow.ts'
 
 test('cada pedido va a la cuenta libre que lleva más sin generar', () => {
   const cuentas: UsoCuenta[] = [
@@ -50,7 +50,8 @@ test('el motivo del descanso sale del saldo medido y de la sesión; lo demás es
   // Con el saldo ya leído, si no le llega para el video más barato sí descansa por créditos (las imágenes siguen).
   assert.equal(motivoDeDescanso('video', false, { creditos: 0, piso: false }), 'creditos')
   assert.equal(motivoDeDescanso('video', false, { creditos: 5, piso: false }), 'creditos')
-  assert.equal(motivoDeDescanso('video', false, { creditos: 6, piso: false }), 'navegador')
+  assert.equal(motivoDeDescanso('video', false, { creditos: 7, piso: false }), 'creditos')
+  assert.equal(motivoDeDescanso('video', false, { creditos: 8, piso: false }), 'navegador')
   assert.equal(motivoDeDescanso('video', false, { creditos: 40, piso: false }), 'navegador')
   // Un `piso` es una estimación («al menos esto»), no una lectura: no manda a esperar la recarga.
   assert.equal(motivoDeDescanso('video', false, { creditos: 0, piso: true }), 'navegador')
@@ -112,6 +113,46 @@ test('lo que le queda a una cuenta se lee de su menú, con la hora en que se ren
   // Sin gastar aún, Flow dice la hora de ahora: no es cuándo se renuevan.
   assert.deepEqual(saldoDe('50 puntos de Google Flow\nLos puntos se actualizan a diario a las 15:00', ahora), { creditos: 50 })
   assert.equal(saldoDe('Créditos de Google Flow', ahora), null)
+  // «12 videos · 50 credits» no es un saldo: su número es de videos.
+  assert.deepEqual(saldoDe('movie_filter_auto\n12 videos · 50 credits\nLos créditos se actualizan a diario a las 18:00', ahora), { creditos: 50, renueva: new Date(2026, 10, 3, 18, 0).getTime() })
+})
+
+test('una cuenta con más que los 50 de cada día suma sus créditos de IA, que Flow gasta cuando se acaban los de Flow', () => {
+  const ahora = new Date(2026, 10, 3, 15, 0).getTime()
+  const manana = new Date(2026, 10, 4, 12, 2).getTime()
+  const deIA = '120 créditos de IA\nSe usan cuando te quedas sin créditos de Google Flow'
+  // Gratis, con créditos de IA comprados: los dos renglones. Los de cada día se renuevan; los de IA, no.
+  assert.deepEqual(saldoDe(`movie_filter_auto\n50 créditos de Google Flow\nLos créditos se actualizan todos los días a la(s) 12:02 p.m.\n${deIA}`, ahora), { creditos: 170, renueva: manana })
+  // Sin los de cada día, sigue pudiendo con los de IA.
+  assert.deepEqual(saldoDe(`movie_filter_auto\n0 créditos de Google Flow\nLos créditos se actualizan todos los días a la(s) 12:02 p.m.\n${deIA}`, ahora), { creditos: 120, renueva: manana })
+  // Los miles van con coma, punto o espacio según el idioma.
+  assert.deepEqual(saldoDe(`movie_filter_auto\n1,000 créditos de Google Flow\n${deIA}`, ahora), { creditos: 1120 })
+  assert.deepEqual(saldoDe('12.500 puntos de IA', ahora), { creditos: 12500 })
+  assert.deepEqual(saldoDe('1 000 crédits Google Flow\n1 crédit d’IA', ahora), { creditos: 1001 })
+  // En inglés la palabra no va pegada al número.
+  const ingles = saldoDe("movie_filter_auto\n50 Google Flow credits\nCredits refresh daily at 12:02 PM\n1,200 AI credits\nUsed when you're out of Google Flow credits", ahora)
+  assert.deepEqual(ingles, { creditos: 1250, renueva: manana })
+  assert.deepEqual(saldoDe('25,000 AI credits', ahora), { creditos: 25000 })
+})
+
+test('una cuenta de pago dice cuándo vuelven los de su plan, no cuándo vuelve a tener: los 50 de cada día le llegan antes', () => {
+  const ahora = new Date(2026, 10, 27, 0, 29).getTime()
+  const el24 = new Date(2026, 11, 24, 15, 55).getTime()
+  // Leído de una cuenta Plus (50 al día y 200 al mes, en un solo número), en el español de España.
+  const plus = 'movie_filter_auto\n238 puntos de Google Flow\nSe restablece el 24 dic a las 15:55'
+  assert.deepEqual(saldoDe(plus, ahora), { creditos: 238, delMes: el24 })
+  // Sin `renueva`, sin créditos descansa lo de siempre y vuelve a probar: no espera a su fecha.
+  assert.equal(descansoNuevo('creditos', ahora, undefined, saldoDe(plus, ahora)?.renueva).hasta, ahora + 3 * 60 * 60_000)
+  // En los demás idiomas, como lo escribe Flow en cada uno.
+  assert.deepEqual(saldoDe('238 créditos de Google Flow\nSe restablece el 24 dic a la(s) 3:55 p.m.\n120 créditos de IA', ahora), { creditos: 358, delMes: el24 })
+  assert.deepEqual(saldoDe('238 Google Flow credits\nResets Dec 24 at 3:55 PM', ahora), { creditos: 238, delMes: el24 })
+  assert.deepEqual(saldoDe('238 créditos do Google Flow\nRedefinição do limite de uso: 24 de dez., 15:55', ahora), { creditos: 238, delMes: el24 })
+  assert.deepEqual(saldoDe('238 crédits Google Flow\nRéinitialisation le 24 déc. à 15:55', ahora), { creditos: 238, delMes: el24 })
+  // El día entero («4 dic» no es el 24), y en enero ya es el año que viene.
+  assert.equal(saldoDe('9 puntos de Google Flow\nSe restablece el 4 dic a las 9:05', ahora)?.delMes, new Date(2026, 11, 4, 9, 5).getTime())
+  assert.equal(saldoDe('9 puntos de Google Flow\nSe restablece el 24 ene a las 15:55', new Date(2026, 11, 28).getTime())?.delMes, new Date(2027, 0, 24, 15, 55).getTime())
+  // Una fecha que ya pasó (la página se quedó vieja) no dice cuándo.
+  assert.deepEqual(saldoDe('9 puntos de Google Flow\nSe restablece el 27 nov a las 0:10', ahora), { creditos: 9 })
 })
 
 test('el saldo también viene en la llamada nzlxg que Flow hace al cargar, sin mirar el menú', () => {
@@ -270,4 +311,32 @@ test('la nota de página solo sale cuando todas las cuentas descansan por el nav
   assert.equal(notaPagina([nav, frenada]), '')
   assert.equal(notaPagina([nav, creditos]), '')
   assert.equal(notaPagina([]), '')
+})
+
+test('Google Vids es un modelo de video más: va en el menú Clips sin créditos ni tope, y su línea lo dice', () => {
+  assert.ok(MODELOS_VIDEO.includes(MODELO_VIDS) && esVids(MODELO_VIDS))
+  assert.ok(!esVids('Veo 3.1 - Lite'))
+  assert.match(lineaClips(MODELO_VIDS), /^Clips: genéralos en Google Vids .*modelo "Google Vids · Omni"/)
+  assert.doesNotMatch(lineaClips(MODELO_VIDS), /tope/)
+  assert.equal(precioClip(OPCIONES_CLIPS[MODELO_VIDS]), 'cupo de Vids, sin créditos')
+  assert.equal(precioClip(OPCIONES_CLIPS['Veo 3.1 - Lite']), '10 créditos')
+  assert.deepEqual(SEGUNDOS_VIDS, { min: 3, max: 15, porDefecto: 8 })
+  assert.equal(INGREDIENTES_VIDS, 3)
+})
+
+test('el aviso de Vids dice si se acabó su cupo del mes o si pide esperar un minuto', () => {
+  // Los textos de su página (23 de noviembre de 2026), en español y en inglés.
+  assert.equal(motivoDeVids('Has alcanzado el límite de vídeos que puedes generar en Vids.'), 'creditos')
+  assert.equal(motivoDeVids("You've reached your limit for videos you can generate in Vids."), 'creditos')
+  assert.equal(motivoDeVids('Has alcanzado un límite provisional de generación de vídeos. Espera un minuto y vuelve a intentarlo.'), 'frenada')
+  assert.equal(motivoDeVids('You reached a temporary video generation limit. Wait a minute and try again.'), 'frenada')
+  assert.equal(motivoDeVids('No se ha podido generar el vídeo. Inténtalo de nuevo.'), null)
+})
+
+test('sin cupo de Vids la cuenta descansa de Vids hasta el día 1; su frenada, dos minutos', () => {
+  const ahora = Date.UTC(2026, 10, 23, 18)
+  assert.deepEqual(descansoVids('creditos', ahora), { hasta: Date.UTC(2026, 11, 1, 8), motivo: 'creditos' })
+  // En diciembre pasa al año siguiente.
+  assert.equal(descansoVids('creditos', Date.UTC(2026, 11, 31)).hasta, Date.UTC(2027, 0, 1, 8))
+  assert.deepEqual(descansoVids('frenada', ahora), { hasta: ahora + 2 * 60_000, motivo: 'frenada' })
 })

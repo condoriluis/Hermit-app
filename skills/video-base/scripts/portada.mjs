@@ -80,11 +80,16 @@ function sinRecodificar(salida, dir) {
   const color = [['-color_range', v.color_range], ['-colorspace', v.color_space], ['-color_primaries', v.color_primaries],
     ['-color_trc', v.color_transfer], ['-chroma_sample_location', v.chroma_location]].filter(([, x]) => sabido(x)).flat()
   const objetivo = extradata(video)
+  // Dónde va el color en el vídeo (`chroma_location`): el PNG trae el suyo y gana a -chroma_sample_location, así que se
+  // le dice a x264 directo. Sin esto las cabeceras no salían iguales con ningún preset (el render de Remotion lo marca
+  // `center`) y el vídeo se recodificaba entero.
+  const chromaloc = { left: 0, center: 1, topleft: 2, top: 3, bottomleft: 4, bottom: 5 }[v.chroma_location]
+  const x264 = chromaloc === undefined ? [] : ['-x264-params', `chromaloc=${chromaloc}`]
   const preset = PRESETS.find((p) => {
     ffmpeg(['-v', 'error', '-framerate', fps, '-i', imagen,
       '-vf', `${escalar},crop=${W}:${H},setsar=${(v.sample_aspect_ratio ?? '1:1').replace(':', '/')},format=${v.pix_fmt}` +
         (etiquetas ? `,setparams=${etiquetas}` : ''),
-      '-frames:v', '1', '-c:v', 'libx264', '-preset', p, '-crf', crf, '-pix_fmt', v.pix_fmt, ...color, '-r', fps,
+      '-frames:v', '1', '-c:v', 'libx264', '-preset', p, '-crf', crf, ...x264, '-pix_fmt', v.pix_fmt, ...color, '-r', fps,
       '-video_track_timescale', v.time_base.split('/')[1], portada])
     return extradata(portada) === objetivo
   })

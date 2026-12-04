@@ -1,8 +1,7 @@
 import { spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { dirname, join, resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { join } from 'node:path'
 import { esOutlier, idiomaDe, urlVertical } from '../../shared/ideas.ts'
 import type { Transcripcion, VideoYT } from '../../shared/types.ts'
 import { guardar } from '../disco.ts'
@@ -20,7 +19,8 @@ import { correr, Detenido, Pausa, ytdlp } from './youtube.ts'
  * siguiente. Lo transcrito no se repite, y si una red frena, lo que falta queda para la vuelta siguiente.
  */
 
-const PROCESOS = join(resolve(dirname(fileURLToPath(import.meta.url)), '..', '..'), 'python', 'procesos')
+// Igual que en vectores.ts: por cwd de la app, no por import.meta.url (empaquetado queda un nivel arriba).
+const PROCESOS = join(process.env.HERMIT_APP ?? process.cwd(), 'python', 'procesos')
 const MODELOS = join(process.env.APPDATA ?? '', 'youtube', 'modelos')
 /** Cuántos audios van a Whisper en cada llamada, y cada cuántos videos se guarda la investigación. */
 const LOTE = 20

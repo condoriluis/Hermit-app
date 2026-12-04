@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { COSTO_VIDEO, FALLO_LECTURA, IMAGEN_CHATGPT, IMAGEN_GEMINI, MODELOS_IMAGEN, OPCIONES_CLIPS, PERMISO_CREDITOS } from '../../shared/flow'
+import { COSTO_VIDEO, esVids, FALLO_LECTURA, IMAGEN_CHATGPT, IMAGEN_GEMINI, MODELOS_IMAGEN, OPCIONES_CLIPS, PERMISO_CREDITOS } from '../../shared/flow'
 import type { CuentaEnFlow, EstadoFlow, GastoFlow } from '../../shared/types'
 import { api } from './api'
 import { leerCuenta } from './cuentas'
 import { encendido, notificar, sonar } from './avisos'
 import { Picker } from './Composer'
+import { useRecordado } from './recordado'
 import { Confirm } from './Confirm'
 import { Logo } from './Logos'
 import { toast } from './Toast'
@@ -113,6 +114,7 @@ export type UsoFlow = ReturnType<typeof useFlow>
 
 const POR_QUE: Record<NonNullable<CuentaEnFlow['descansa']>['motivo'], string> = { creditos: 'Sin créditos de video', frenada: 'Flow la frenó', sesion: 'Sin sesión', navegador: 'Fallo del navegador', limite: 'Límite de imágenes' }
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+const dia = (ms: number) => new Date(ms).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' })
 
 /** Las imágenes de un gasto, con su motor: «5 imágenes (2 Gemini)»; vacío si no hubo. */
 const imagenes = (g: GastoFlow) => {
@@ -135,13 +137,17 @@ function cuantoLeQueda(c: CuentaEnFlow): string {
   }
   if (q.piso) return `mínimo ${q.creditos} créditos`
   const renueva = c.saldo?.renueva
-  return `${q.creditos} créditos${renueva && renueva > Date.now() ? ` · se renuevan a las ${hora(renueva)}` : ''}`
+  // Una cuenta de pago: los 50 de cada día y los de su plan van en un solo número, y Flow solo dice cuándo vuelven los del plan.
+  const delMes = c.saldo?.delMes && c.saldo.delMes > Date.now() ? ` · los del mes se renuevan el ${dia(c.saldo.delMes)}` : ''
+  return `${q.creditos} créditos${renueva && renueva > Date.now() ? ` · se renuevan a las ${hora(renueva)}` : delMes}`
 }
 
 /** Cómo está una cuenta, y la clase de su punto (`.estado`). */
 function comoEsta(c: CuentaEnFlow): [string, string] {
   const hoy = c.hoy.videos || c.hoy.imagenes || c.hoy.gemini ? ` · hoy ${[c.hoy.videos ? `${c.hoy.videos} ${c.hoy.videos === 1 ? 'video' : 'videos'}` : '', imagenes(c.hoy)].filter(Boolean).join(' y ')}` : ''
-  const extra = ` · ${cuantoLeQueda(c)}${hoy}`
+  // Su cupo de Google Vids va aparte: sin él, la cuenta sigue en Flow.
+  const vids = c.descansaVids ? ` · Google Vids ${c.descansaVids.motivo === 'creditos' ? `sin cupo hasta el ${dia(c.descansaVids.hasta)}` : `la frenó hasta las ${hora(c.descansaVids.hasta)}`}` : ''
+  const extra = ` · ${cuantoLeQueda(c)}${hoy}${vids}`
   if (c.generando) return [`Generando${extra}`, 'moviendo']
   if (c.descansa) return [`${POR_QUE[c.descansa.motivo]} · vuelve a probar a las ${hora(c.descansa.hasta)}${hoy}`, 'falta']
   return [`${c.deLaVoz ? 'Lista · la de la voz' : 'Lista'}${extra}`, '']
@@ -149,13 +155,8 @@ function comoEsta(c: CuentaEnFlow): [string, string] {
 
 /** Si hay una cuenta de ChatGPT conectada, de donde sale `codex exec`. La lectura es la compartida de `cuentas.ts`. */
 export function useChatGPT(): boolean {
-  const [hay, setHay] = useState(false)
-  useEffect(() => {
-    let vivo = true
-    void leerCuenta('codex').then((c) => vivo && setHay(!!c?.conectada), () => vivo && setHay(false))
-    return () => void (vivo = false)
-  }, [])
-  return hay
+  // Con lo último sabido mientras llega (`recordado.ts`): si no, «Imágenes» cambiaba de texto al abrir el inicio.
+  return useRecordado('chatgpt', false, () => leerCuenta('codex').then((c) => !!c?.conectada, () => false), [])
 }
 
 /** La opción del menú que conecta la cuenta de Google, que no es ningún modelo. */
@@ -222,7 +223,11 @@ export function SelectorClips({ valor, onCambio }: { valor: string; onCambio(cli
         { label: 'Lo que diga el estilo', options: [{ value: '', label: 'Los del estilo' }] },
         {
           label: 'Google Flow · por clip de 8 s',
-          options: Object.entries(OPCIONES_CLIPS).map(([clave, o]) => ({ value: clave, label: `${o.modelo}${o.resolucion ? ` · ${o.resolucion}` : ''} · ${o.creditos} créditos` }))
+          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => !esVids(o.modelo)).map(([clave, o]) => ({ value: clave, label: `${o.modelo}${o.resolucion ? ` · ${o.resolucion}` : ''} · ${o.creditos} créditos` }))
+        },
+        {
+          label: 'Google Vids · su propio cupo, sin créditos',
+          options: Object.entries(OPCIONES_CLIPS).filter(([, o]) => esVids(o.modelo)).map(([clave]) => ({ value: clave, label: clave }))
         }
       ]}
       onChange={(v) => onCambio(v)}

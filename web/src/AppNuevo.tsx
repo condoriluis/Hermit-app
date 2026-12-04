@@ -16,6 +16,7 @@ import { Segmento } from './Segmento'
 import { nombreDeVoz, SelectorVoz, useVoz, vozPosible } from './Voz' // voz de AI Studio, Fish Audio o ElevenLabs
 import { lineaMusica, lineaVoz } from '../../shared/voz'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
+import { useRecordado } from './recordado' // lo último sabido mientras llega el servidor
 import { imagenPosible, lineaClips, lineaImagenes, OPCIONES_CLIPS } from '../../shared/flow'
 import { useSoltar } from './Soltar'
 import { usePublicar } from './Redes' // redes
@@ -51,30 +52,23 @@ function useTerminados(card: Card | null, hilos: SessionMeta[]) {
 
 /** Las series de la skill de una card (`GET /api/cards/<id>/series`). Si falla, no hay ninguna y no sale el selector. */
 function useSeries(card: Card) {
-  const [series, setSeries] = useState<Serie[]>([])
-  useEffect(() => {
-    if (!card.skill) return setSeries([])
-    let vivo = true
-    api<Serie[]>(`/api/cards/${card.id}/series`).then((s) => vivo && setSeries(s), () => vivo && setSeries([]))
-    return () => {
-      vivo = false
-    }
-  }, [card.id])
-  return series
+  // Con lo último sabido mientras llega (`recordado.ts`): si no, el selector saltaba de fila al abrir el inicio.
+  return useRecordado<Serie[]>(
+    `series:${card.id}`,
+    [],
+    () => (card.skill ? api<Serie[]>(`/api/cards/${card.id}/series`) : Promise.resolve([])),
+    [card.id]
+  )
 }
 
 /** Las marcas de la carpeta de trabajo de una card (`GET /api/cards/<id>/marcas`). Si falla, ninguna. */
 function useMarcas(card: Card) {
-  const [marcas, setMarcas] = useState<Marcas>({ otras: [] })
-  useEffect(() => {
-    if (!card.skill) return setMarcas({ otras: [] })
-    let vivo = true
-    api<Marcas>(`/api/cards/${card.id}/marcas`).then((m) => vivo && setMarcas(m), () => vivo && setMarcas({ otras: [] }))
-    return () => {
-      vivo = false
-    }
-  }, [card.id])
-  return marcas
+  return useRecordado<Marcas>(
+    `marcas:${card.id}`,
+    { otras: [] },
+    () => (card.skill ? api<Marcas>(`/api/cards/${card.id}/marcas`) : Promise.resolve({ otras: [] })),
+    [card.id]
+  )
 }
 
 /**
@@ -104,7 +98,7 @@ export function NewSession(props: {
   draft?: Draft
   onDraft(draft: Draft): void
   onPick(c: Card): void
-  onCreated(id: string): void
+  onCreated(id: string, todos?: string[]): void
 }) {
   const { card, models } = props
   // El modelo: «Optimizado» usa lo medido para esta card (el hilo y cada subagente) o, sin medir, lo último que elegiste
@@ -368,7 +362,7 @@ export function NewSession(props: {
           text = [text, ...pide].filter(Boolean).join('\n\n')
           if (porEnlace) {
             const metas = await api<SessionMeta[]>('/api/lotes', { cardId: card.id, text, enlaces, images, ...choice })
-            return props.onCreated(metas[0].id)
+            return props.onCreated(metas[0].id, metas.map((m) => m.id))
           }
           const meta = await api<SessionMeta>('/api/sessions', { cardId: card.id, text, images, ...choice })
           props.onCreated(meta.id)

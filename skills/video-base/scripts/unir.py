@@ -3,10 +3,12 @@ Une los clips de una novela (frutinovela, animalnovela, devnovela, minidrama —
 en el video final. Se corre desde la raíz del proyecto (o con `--en <carpeta>`, la ruta de `Carpeta:`):
 
     python <base>/scripts/unir.py <nombre> --estilo <estilo> [--en <carpeta>] [--formato vertical|horizontal]
-        [--duracion 30|45|1:30|2 min] [--sin-subtitulos] [--sin-recortar] [--forzar]
+        [--duracion 30|45|1:30|2 min] [--sin-subtitulos] [--sin-recortar] [--hasta NN=s ...] [--forzar]
 
 Toma `clips/esc-*.mp4` en orden y transcribe cada uno con el Whisper de Hermit. Corta el final muerto de cada clip, el
-segundo o dos en que nadie habla ni se mueve, a 0,35 s de su última palabra, salvo `--sin-recortar`. Con `--duracion`,
+segundo o dos en que nadie habla ni se mueve, a 0,35 s de su última palabra, salvo `--sin-recortar`. `--hasta 03=7.6`
+acaba el clip `esc-03` en ese segundo, en vez de su corte: para lo que pasa tras la última palabra (los golpes en la
+puerta del cliffhanger). Con `--duracion`,
 recorta por el final hasta esa duración, sin dejar un clip de menos de 2 s; si los clips no llegan, avisa y no estira. Los lleva al
 tamaño del formato (Veo da 720p) a 30 fps, limpia el fondo de cada clip (`sonido.py`), une su audio y
 lo masteriza (`masterizar.mjs`, −14 LUFS y −1 dBTP). Deja lo que dicen en `revision/transcripcion.txt`, para compararlo con el guion, y salvo `--sin-subtitulos`
@@ -53,8 +55,11 @@ def con_audio(clip: Path) -> bool:
 
 
 def duracion(clip: Path) -> float:
-    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(clip)], capture_output=True, text=True, check=True)
-    return float(r.stdout.strip())
+    """La de su imagen: el audio de Flow dura 8,04 s y la imagen 8,0, y cortar en la del archivo adelantaba el audio un
+    cuadro por clip (y el video salía con menos fotogramas de los que dice su duración)."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=duration:format=duration", "-of", "default=nw=1:nk=1", str(clip)], capture_output=True, text=True, check=True)
+    valores = [float(v) for v in r.stdout.split() if v.replace(".", "", 1).isdigit()]
+    return valores[0]
 
 
 def segundos(texto: str) -> float:
@@ -141,7 +146,14 @@ def ass(bloques_: list[tuple[float, float, str]], ancho: int, alto: int) -> str:
 
 
 def main() -> None:
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    # `--hasta NN=s`: dónde acaba ese clip, en vez de su corte (lo que suena o pasa tras la última palabra).
+    hasta = {}
+    for i, a in enumerate(sys.argv):
+        if a == "--hasta" and i + 1 < len(sys.argv):
+            n, s = sys.argv[i + 1].split("=")
+            hasta[f"esc-{int(n):02d}"] = float(s)
+    valores = {sys.argv[i + 1] for i, a in enumerate(sys.argv) if a == "--hasta" and i + 1 < len(sys.argv)}
+    args = [a for a in sys.argv[1:] if not a.startswith("--") and a not in valores]
     if not args:
         sys.exit(__doc__)
     if "--estilo" not in sys.argv[:-1]:
@@ -170,6 +182,9 @@ def main() -> None:
     # Con lo que oye en cada uno se corta su final muerto (`corte`), salvo `--sin-recortar`.
     voz = [tts[c.stem]["segmentos"] if c.stem in tts else (transcribir(c).get("segmentos", []) if con_audio(c) else []) for c in clips]
     cortes = [duracion(c) if "--sin-recortar" in sys.argv else corte(c, p) for c, p in zip(clips, voz)]
+    for i, c in enumerate(clips):
+        if c.stem in hasta:
+            cortes[i] = min(duracion(c), round(hasta[c.stem] * FPS) / FPS)
     total = sum(cortes)
     if "--duracion" in sys.argv:
         i = sys.argv.index("--duracion") + 1

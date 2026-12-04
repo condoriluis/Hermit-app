@@ -914,7 +914,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
   }
 
   // Para «Mis videos». Con redes.json dañado, ninguna: todo saldría «Sin programar».
-  return { api, ocupado, marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos)) }
+  // `rutasEnCola`: los videos que esperan subirse o se suben, para no borrarlos con su hilo (`server/borrar-hilo.ts`).
+  return { api, ocupado, rutasEnCola: () => datos.publicaciones.filter((p) => p.estado === 'cola' || p.estado === 'subiendo').map((p) => p.ruta), marcas: async (videos: VideoHecho[]) => (roto ? undefined : marcas(videos)) }
 }
 
 function tamano(ruta: string) {

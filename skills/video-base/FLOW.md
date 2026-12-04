@@ -38,18 +38,25 @@ Los clips, cuando el usuario los pida o tu skill lo diga.
 
 - `generar_imagen`: Nano Banana en Flow, o Gemini web con `motor: "gemini"` (más rápido y sin créditos; `modelo` no
   aplica). `salida` es un `.jpg` en ruta absoluta.
-- `generar_video`: 8 s con audio, 720p. **Gasta los créditos del usuario:** Lite 10, Fast 20, Quality 100, Omni 1.2
-  Flash 24 y Omni 1.1 Flash 12 (8 y 6 con `resolucion` `360p`, que se ve borroso: solo si el usuario la pide). Fast,
-  Quality y Omni 1.1 se van de Flow el 5 de diciembre de 2026. Una cuenta gratis tiene 50 al día. `salida` es un `.mp4` en ruta absoluta. Parte de una de estas:
+- `generar_video`: 8 s con audio, 720p. **Gasta los créditos del usuario:** Veo 3.1 - Lite 10 y Omni 1.2 Flash 24 (8
+  con `resolucion` `360p`, que se ve borroso: solo si el usuario la pide). Veo 3.1 Fast, Quality y Omni 1.1 ya no
+  están: Flow los quitó el 5 de diciembre de 2026; si tu skill los nombra, usa Lite. Una cuenta gratis tiene 50 al día. `salida` es un `.mp4` en ruta absoluta. Parte de una de estas:
   - **Solo texto.**
   - **`primerCuadro`** (y, si quieres, `ultimoCuadro`): el video empieza en esa imagen. Es lo más fiable para que los
     personajes y el lugar salgan iguales de un clip a otro: arma el cuadro con `generar_imagen` y las hojas de los
     personajes en `referencias` (gratis) y anímalo. El cuadro va en el mismo `formato` que el video.
   - **`referencias`** (hasta 3): sigue a esos personajes sin partir de una imagen. No va con `primerCuadro`.
 
+**Google Vids** (`modelo` `"Google Vids · Omni"`) hace el clip en Vids con las mismas cuentas y **no gasta créditos de
+Flow**: usa el cupo de video de Vids de cada cuenta, que va aparte y que Vids no dice cuánto es. Sale en 720p, dura
+`segundos` (de 3 a 15; sin él, 8) y toma hasta 3 `referencias` PNG o JPEG, que en el prompt se llaman «Imagen 1», «Imagen
+2» e «Imagen 3». No acepta `primerCuadro`: pasa esa imagen en `referencias` y di en el prompt que el clip empieza en
+«Imagen 1». Úsalo cuando el usuario lo pida (en el chat o con la línea `Clips:`), o si Flow se quedó sin créditos y el
+usuario aceptó probar Vids.
+
 Usa Veo 3.1 - Lite salvo que el usuario (en el chat o con la línea `Clips:`) o tu skill pidan otro. Cada pedido da un resultado. Antes de un lote de clips,
 llama a `estado_flow` sin `id`: dice cuántos créditos le quedan a cada cuenta y cuántos videos van hoy. Dile al usuario
-cuántos clips son, cuánto gastan y si alcanzan. Cada video hecho dice también cuánto queda. Si un pedido cuesta más que `tope` (20), no se genera: no subas el tope sin que el
+cuántos clips son, cuánto gastan y si alcanzan. Cada video hecho dice también cuánto queda. Si un pedido cuesta más que `tope` (24), no se genera: no subas el tope sin que el
 usuario lo pida.
 
 Lo que se dice en el clip va en el prompt, entre comillas y con quién lo dice: Veo genera las voces con el movimiento de
@@ -87,6 +94,10 @@ estilos con elenco la guardan en el renglón de cada uno en `ELENCO.md`).
 - **Dos personajes nunca llevan fichas parecidas**: que apunten a extremos distintos (uno muy grave y lento, otro agudo y
   rápido, otro cálido y medio); con dos parecidas, Veo las confunde.
 - **Dos hablantes como mucho por clip.** Con tres, Veo reparte peor las voces y es más fácil que las cruce.
+- **Quien no habla, se calla por escrito.** Todo personaje que sale en el cuadro sin línea propia se pide como
+  `does not speak, keeps mouth closed` (o `mouth stays closed`): sin esas palabras Veo le da la línea al que está más
+  cerca —el error de «habló el otro»— y la transcripción no lo detecta porque solo devuelve palabras. Las voces se
+  comprueban después con `comprobar_voz.py` (NOVELA.md, paso 6): mide el tono real de cada línea contra su ficha.
 
 ## Si falla
 
@@ -109,6 +120,8 @@ a Flow** es cosa del clip, y hay que cambiarlo.
   (referencias o fotogramas) sigue.
 - **Es su primera vez con una cuenta, o no dejó crear un proyecto:** que abra Flow con esa cuenta en Opciones → Google
   Flow y acepte su aviso.
+- **Google Vids sin cupo:** el error dice qué cuentas no tienen y cuándo vuelven (el día 1). No gastó: puedes pasar a un
+  modelo de Flow si el usuario lo acepta.
 
 **De lo que le pides (el clip):** Flow lo rechaza por derechos o por su política —los personajes de una película, una
 marca, una persona real—. No se arregla cambiando de cuenta: cae igual en todas. La escena tiene **tres vidas**, y los

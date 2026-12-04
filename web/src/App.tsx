@@ -21,6 +21,7 @@ import { esDeEstudio } from './Estudio' // panel de etapas
 import { MisVideos } from './MisVideos'
 import { MisArticulos } from './MisArticulos'
 import { MisImagenes } from './MisImagenes'
+import { EstudioImagenes } from './EstudioImagenes'
 import { MisPresentaciones } from './MisPresentaciones'
 import { Modelos3D } from './Modelos3D' // modelos 3D
 import { abrirPublicacion, Comunidad } from './Comunidad' // comunidad
@@ -36,6 +37,7 @@ import { ToastContainer } from './Toast'
 import './Barra.css'
 import { cuando, filled, go, lastChoice, newId, readHash, respuesta, sinTildes, useStored, type Saved, type View } from './AppBase'
 import { FilaHilo, LoteFila, SelectBar, SessionMenu, type AccionesFila } from './AppBarra'
+import { aProyecto, nombresDeProyectos, ProyectoFila, proyectosDe } from './Proyectos' // proyectos
 import { NewSession } from './AppNuevo'
 import { SessionView } from './AppSesion'
 
@@ -249,18 +251,31 @@ export function App() {
     if (icon) threadIcons.set(s.id, icon)
   }
   const archived = sessions.filter((s) => s.archived)
-  // Los videos de un lote van juntos, donde cae el más reciente.
-  const lista: (SessionMeta | SessionMeta[])[] = []
-  const lotes = new Map<string, SessionMeta[]>()
-  for (const s of sessions.filter((s) => !s.archived)) {
-    if (!s.lote) {
-      lista.push(s)
-      continue
+  // Los videos de un lote van juntos, donde cae el más reciente. Los de un proyecto, en su carpeta (`Proyectos.tsx`).
+  const agrupar = (hilos: SessionMeta[]) => {
+    const lista: (SessionMeta | SessionMeta[])[] = []
+    const lotes = new Map<string, SessionMeta[]>()
+    for (const s of hilos) {
+      if (!s.lote) {
+        lista.push(s)
+        continue
+      }
+      let grupo = lotes.get(s.lote.id)
+      if (!grupo) lotes.set(s.lote.id, (grupo = [])), lista.push(grupo)
+      grupo.push(s)
     }
-    let grupo = lotes.get(s.lote.id)
-    if (!grupo) lotes.set(s.lote.id, (grupo = [])), lista.push(grupo)
-    grupo.push(s)
+    return lista
   }
+  const lista = agrupar(sessions.filter((s) => !s.archived && !s.proyecto))
+  const proyectos = proyectosDe(sessions).map((p) => ({ ...p, items: agrupar(p.hilos) }))
+  const [proyectosAbiertos, setProyectosAbiertos] = useStored<Record<string, boolean>>('proyectos', {})
+  /** Una carpeta, abierta si la abriste o si el hilo que miras está en ella. */
+  const abiertoProyecto = (p: { nombre: string; hilos: SessionMeta[] }) => proyectosAbiertos[p.nombre] ?? p.hilos.some((s) => s.id === openId)
+  // El + de una carpeta: el chat nuevo nace en ella. Se olvida al salir del chat nuevo.
+  const [proyectoNuevo, setProyectoNuevo] = useState<string | null>(null)
+  useEffect(() => {
+    if (view.kind !== 'new') setProyectoNuevo(null)
+  }, [view.kind])
   const [abiertos, setAbiertos] = useStored<Record<string, boolean>>('lotes', {})
   /** Un lote con sus videos en orden. Abierto si lo abriste, o si el hilo que miras es de este lote. */
   const delLote = (grupo: SessionMeta[]) => {
@@ -325,17 +340,18 @@ export function App() {
    */
   function pick(id: string, range: boolean) {
     const next = new Set(selected)
+    const visibles = (items: typeof lista) =>
+      items.flatMap((x) => {
+        if (!Array.isArray(x)) return [x]
+        const lote = delLote(x)
+        return lote.abierto ? lote.videos : []
+      })
     const order = (
       q
         ? encontrados
         : [
-            ...secciones.flatMap((sec) =>
-              sec.items.flatMap((x) => {
-                if (!Array.isArray(x)) return [x]
-                const lote = delLote(x)
-                return lote.abierto ? lote.videos : []
-              })
-            ),
+            ...proyectos.flatMap((p) => (abiertoProyecto(p) ? visibles(p.items) : [])),
+            ...secciones.flatMap((sec) => visibles(sec.items)),
             ...(showArchived ? archived : [])
           ]
     ).map((s) => s.id)
@@ -374,7 +390,7 @@ export function App() {
     <FilaHilo
       key={s.id}
       s={s}
-      icono={cardOf(s.cardId)?.icon ?? '•'}
+      icono={s.imagenEstudio ? 'imagen' : (cardOf(s.cardId)?.icon ?? '•')}
       activa={openId === s.id && !selected}
       marcada={selected ? selected.has(s.id) : undefined}
       plegada={plegada}
@@ -384,6 +400,12 @@ export function App() {
       acciones={accionesFila}
     />
   )
+  /** Un hilo suelto o un lote, en la lista por fechas o en su carpeta. */
+  const item = (x: SessionMeta | SessionMeta[]) => {
+    if (!Array.isArray(x)) return row(x)
+    const { id, videos, abierto } = delLote(x)
+    return <LoteFila key={id} videos={videos} card={cardOf(videos[0].cardId)} abierto={abierto} onToggle={() => setAbiertos({ ...abiertos, [id]: !abierto })} fila={row} vista={vistaDeLote(videos, avances)} />
+  }
   const lastCard = () => cardOf(localStorage.getItem('card') ?? '') ?? cards[0]
   const newCard = view.kind === 'new' ? (cardOf(view.cardId ?? '') ?? lastCard()) : view.kind === 'draft' ? (cardOf(drafts[view.id]?.cardId ?? '') ?? lastCard()) : undefined
   const shownDrafts = Object.entries(drafts)
@@ -453,6 +475,12 @@ export function App() {
             <Icono de="video" />
           </span>{' '}
           Mis videos
+        </button>
+        <button className={`new-chat${view.kind === 'imagenes' ? ' active' : ''}`} onClick={() => go({ kind: 'imagenes' })} title={plegada ? 'Imágenes' : undefined}>
+          <span className="new-chat-icon">
+            <Icono de="imagen" />
+          </span>{' '}
+          Imágenes
         </button>
         <button
           className={`new-chat${view.kind === 'galeria' && view.tipo === 'imagen' ? ' active' : ''}`}
@@ -525,15 +553,28 @@ export function App() {
               </button>
             </div>
           ))}
+          {proyectos.length > 0 && <div className="barra-seccion">Proyectos</div>}
+          {proyectos.map((p) => {
+            const abierto = abiertoProyecto(p)
+            return (
+              <ProyectoFila
+                key={`proyecto-${p.nombre}`}
+                nombre={p.nombre}
+                hilos={p.hilos}
+                abierto={abierto}
+                plegada={plegada}
+                onToggle={() => setProyectosAbiertos({ ...proyectosAbiertos, [p.nombre]: !abierto })}
+                onNuevo={() => (newChat(), setProyectoNuevo(p.nombre))}
+              >
+                {p.items.map(item)}
+              </ProyectoFila>
+            )
+          })}
           {secciones.flatMap((sec) => [
             <div key={`seccion-${sec.nombre}`} className="barra-seccion">
               {sec.nombre}
             </div>,
-            ...sec.items.map((x) => {
-              if (!Array.isArray(x)) return row(x)
-              const { id, videos, abierto } = delLote(x)
-              return <LoteFila key={id} videos={videos} card={cardOf(videos[0].cardId)} abierto={abierto} onToggle={() => setAbiertos({ ...abiertos, [id]: !abierto })} fila={row} vista={vistaDeLote(videos, avances)} />
-            }),
+            ...sec.items.map(item),
           ])}
           {/* Los archivados, al final y plegados: casi siempre se llega a ellos buscando. */}
           {archived.length > 0 && (
@@ -553,6 +594,7 @@ export function App() {
         {selected && (
           <SelectBar
             picked={sessions.filter((s) => selected.has(s.id))}
+            proyectos={nombresDeProyectos(sessions)}
             y={pickY}
             app={app}
             onClose={() => setSelected(null)}
@@ -563,6 +605,7 @@ export function App() {
           <SessionMenu
             {...menu}
             app={app}
+            proyectos={nombresDeProyectos(sessions)}
             onClose={() => setMenu(null)}
             onSelect={() => {
               if (!selected) setPickY(menu.y)
@@ -610,8 +653,21 @@ export function App() {
           </ConNavegadorRedes>
         )}
         {view.kind === 'galeria' && view.tipo === 'imagen' && <MisImagenes cards={cards} sessions={sessions} />}
+        {view.kind === 'imagenes' && <EstudioImagenes models={models} imagenId={view.imagenId} abrir={(imagenId) => go({ kind: 'imagenes', imagenId })} />}
         {(!VENTA || creador) && view.kind === 'galeria' && view.tipo === 'articulo' && <MisArticulos cards={cards} sessions={sessions} />}
         {view.kind === 'galeria' && view.tipo === 'presentacion' && <MisPresentaciones cards={cards} sessions={sessions} />}
+        {newCard && draftId && (
+          <div className="avisos-nuevo">
+            {proyectoNuevo && view.kind === 'new' && (
+              <div className="proyecto-aviso small">
+                <Icono de="carpeta" /> Este chat nace en el proyecto «{proyectoNuevo}».
+                <button className="ghost small" title="Que vaya a la lista por fechas" onClick={() => setProyectoNuevo(null)}>
+                  Quitar
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {newCard && draftId && (
           <NewSession
             key={draftId}
@@ -634,8 +690,10 @@ export function App() {
               setDrafts((all) => (all[draftId] ? { ...all, [draftId]: { ...all[draftId], cardId: c.id } } : all))
               if (view.kind === 'new') go({ kind: 'new', cardId: c.id })
             }}
-            onCreated={(id) => {
+            onCreated={(id, todos) => {
               setDrafts(({ [draftId]: _, ...rest }) => rest)
+              // Nació desde el + de una carpeta: va a ella, también los videos de un lote.
+              if (proyectoNuevo) void aProyecto(todos ?? [id], proyectoNuevo).catch(() => {})
               go({ kind: 'session', id })
             }}
           />

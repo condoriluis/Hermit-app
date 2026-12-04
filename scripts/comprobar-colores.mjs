@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
 
 const RAIZ = join(process.cwd(), 'web', 'src')
-const EXCLUIDOS = new Set(['tokens.css', 'Opciones.css', 'Logos.tsx'])
+// `EjemploEdicionImagen.css` es la ilustración de las herramientas del editor: sus colores son los de las fotos de
+// ejemplo (una casa, un frasco), no de la interfaz.
+const EXCLUIDOS = new Set(['tokens.css', 'Opciones.css', 'Logos.tsx', 'EjemploEdicionImagen.css'])
 const COLOR = /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\s*\(/g
 
 function archivos(dir) {

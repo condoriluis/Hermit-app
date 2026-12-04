@@ -5,8 +5,19 @@
  */
 
 export const MODELOS_IMAGEN = ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite']
-/** Flow avisa que Fast, Quality y Omni 1.1 dejan de estar el 5 de diciembre de 2026 (visto el 6 de noviembre). */
-export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Veo 3.1 - Fast', 'Veo 3.1 - Quality', 'Omni 1.2 Flash', 'Omni 1.1 Flash']
+/**
+ * Google Vids: Omni en el editor de Vids (`server/flow/vids.ts`), con las mismas cuentas y la misma fila que Flow. No
+ * gasta créditos de Flow sino el cupo de video de Vids de cada cuenta, que es aparte (una cuenta gratis también tiene, y
+ * Google no dice cuánto). Sale en 720p (1080p pide un plan de pago) y dura de 3 a 15 s.
+ */
+export const MODELO_VIDS = 'Google Vids · Omni'
+export const esVids = (modelo: string) => modelo === MODELO_VIDS
+export const SEGUNDOS_VIDS = { min: 3, max: 15, porDefecto: 8 }
+/** Las imágenes que Vids toma como ingredientes («Imagen 1» a «Imagen 3» en el prompt): solo PNG y JPEG. */
+export const INGREDIENTES_VIDS = 3
+
+/** Flow retiró Veo 3.1 Fast, Veo 3.1 Quality y Omni 1.1 Flash el 5 de diciembre de 2026 (comprobado en su página el 3): ya no se ofrecen. */
+export const MODELOS_VIDEO = ['Veo 3.1 - Lite', 'Omni 1.2 Flash', MODELO_VIDS]
 
 /** Las proporciones de cada tipo, con el icono de su botón en Flow (el texto cambia con el idioma; el icono, no). */
 export const FORMATOS_VIDEO: Record<string, string> = { '9:16': 'crop_9_16', '16:9': 'crop_16_9' }
@@ -34,8 +45,8 @@ export function lineaImagenes(imagen: string): string {
   return `Imágenes: genéralas en Google Flow con ${imagen}, no con ChatGPT (cómo, en video-base/FLOW.md).`
 }
 
-/** Los modelos de video en que Flow deja elegir la resolución: Veo sale siempre en 720p. */
-export const MODELOS_OMNI = ['Omni 1.2 Flash', 'Omni 1.1 Flash']
+/** Los modelos de video en que Flow deja elegir la resolución (y la duración): Veo sale siempre en 720p y 8 s. */
+export const MODELOS_OMNI = ['Omni 1.2 Flash']
 export const esOmni = (modelo: string) => MODELOS_OMNI.includes(modelo)
 /** Las de Omni, la primera por defecto. Flow pone 360p si no se elige, y se ve borroso al lado de Veo. */
 export const RESOLUCIONES_OMNI = ['720p', '360p']
@@ -46,13 +57,13 @@ export const RESOLUCIONES_OMNI = ['720p', '360p']
  */
 export const OPCIONES_CLIPS: Record<string, { modelo: string; resolucion?: string; creditos: number }> = {
   'Veo 3.1 - Lite': { modelo: 'Veo 3.1 - Lite', creditos: 10 },
-  'Veo 3.1 - Fast': { modelo: 'Veo 3.1 - Fast', creditos: 20 },
-  'Veo 3.1 - Quality': { modelo: 'Veo 3.1 - Quality', creditos: 100 },
   'Omni 1.2 Flash · 720p': { modelo: 'Omni 1.2 Flash', resolucion: '720p', creditos: 24 },
   'Omni 1.2 Flash · 360p': { modelo: 'Omni 1.2 Flash', resolucion: '360p', creditos: 8 },
-  'Omni 1.1 Flash · 720p': { modelo: 'Omni 1.1 Flash', resolucion: '720p', creditos: 12 },
-  'Omni 1.1 Flash · 360p': { modelo: 'Omni 1.1 Flash', resolucion: '360p', creditos: 6 }
+  [MODELO_VIDS]: { modelo: MODELO_VIDS, creditos: 0 }
 }
+
+/** Lo que cuesta un clip de esa opción, para los menús: créditos de Flow, o el cupo de Vids. */
+export const precioClip = (o: { modelo: string; creditos: number }) => (esVids(o.modelo) ? 'cupo de Vids, sin créditos' : `${o.creditos} créditos`)
 
 /**
  * La línea del primer mensaje con lo elegido en el menú «Clips». Lo eligió el usuario, así que el tope es lo que cuesta.
@@ -61,16 +72,17 @@ export const OPCIONES_CLIPS: Record<string, { modelo: string; resolucion?: strin
 export function lineaClips(opcion: string): string {
   const o = OPCIONES_CLIPS[opcion]
   if (!o) return ''
+  if (esVids(o.modelo)) return `Clips: genéralos en Google Vids (Omni, 720p), que no gasta créditos de Flow (en generar_video, modelo "${MODELO_VIDS}"; video-base/FLOW.md).`
   const res = o.resolucion ? ` en ${o.resolucion}` : ''
   const params = `modelo "${o.modelo}"${o.resolucion ? `, resolucion "${o.resolucion}"` : ''} y tope ${o.creditos}`
   return `Clips: genéralos en Google Flow con ${o.modelo}${res}, ${o.creditos} créditos cada uno (en generar_video, ${params}; video-base/FLOW.md).`
 }
 
-/** Lo más que gasta un pedido si no se dice otro tope: alcanza para Lite y Fast, no para Quality (100). */
-export const TOPE_CREDITOS = 20
+/** Lo más que gasta un pedido si no se dice otro tope: alcanza para un clip de Lite (10) y de Omni 1.2 en 720p (24). */
+export const TOPE_CREDITOS = 24
 
 /** Lo que cuesta un video de cada modelo, para avisarlo antes de que el usuario autorice el gasto (Omni, en 720p). */
-export const COSTO_VIDEO: Record<string, number> = { 'Omni 1.1 Flash': 12, 'Omni 1.2 Flash': 24, 'Veo 3.1 - Lite': 10, 'Veo 3.1 - Fast': 20, 'Veo 3.1 - Quality': 100 }
+export const COSTO_VIDEO: Record<string, number> = { 'Omni 1.2 Flash': 24, 'Veo 3.1 - Lite': 10 }
 
 /** Lo que dura el permiso para todos los clips de un hilo, y lo que puede gastar en total. */
 export const PERMISO_CREDITOS = 200
@@ -92,41 +104,81 @@ export function creditosDe(texto: string): number | null {
   return n === undefined ? null : Number(n)
 }
 
-/** Lo que le queda a una cuenta, del menú de su cuenta en Flow: sus créditos y, si se renuevan cada día, cuándo (ms). */
+/**
+ * Lo que le queda a una cuenta, del menú de su cuenta en Flow: sus créditos (los de Google Flow más los de IA) y cuándo
+ * vuelven (ms). `renueva`: los 50 de cada día, en una cuenta gratis. `delMes`: los de su plan, en una de pago (200 al
+ * mes en Plus, 1.000 en Pro); a esa también le llegan los 50 de cada día, pero Flow no le dice a qué hora.
+ */
 export interface Saldo {
   creditos: number
   renueva?: number
+  delMes?: number
 }
 
 /** Lo que puede separar la hora que dice Flow de la de ahora en una cuenta sin gastar (redondeo de minutos). */
 const HOLGURA = 5 * 60_000
 
+/** Los idiomas en que se busca la fecha de «Se restablece el 24 dic a las 15:55»: Flow la escribe con `Intl`, día y mes corto. */
+const FECHAS = ['es', 'en', 'pt-BR', 'pt-PT', 'fr'].map((l) => new Intl.DateTimeFormat(l, { month: 'short', day: 'numeric' }))
+
+/** El día que dice el renglón, de hoy a un año: el primero que, escrito como lo escribe Flow, está en él. */
+function diaDe(renglon: string, ahora: number): Date | null {
+  for (let i = 0; i <= 366; i++) {
+    const d = new Date(ahora)
+    d.setDate(d.getDate() + i)
+    // Entero: «4 dic» no es el «24 dic».
+    const esta = (f: Intl.DateTimeFormat) => new RegExp(`(?<!\\d)${f.format(d).replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s+')}(?!\\d)`, 'i').test(renglon)
+    if (FECHAS.some(esta)) return d
+  }
+  return null
+}
+
+const HORA = /(\d{1,2})\s*[:h]\s*(\d{2})\s*(?:([ap])\.?\s*m\.?)?/i
+
 /**
- * El saldo, del texto del menú de la cuenta (visto el 3 de noviembre de 2026): «20 créditos de Google Flow» y «Los
- * créditos se actualizan todos los días a la(s) 12:02 p.m.», o en el español de España «50 puntos de Google Flow» y «…a
- * diario a las 17:11». En inglés, «50 Google Flow credits» y «Credits refresh daily at 12:54 PM». No se buscan las
- * palabras del idioma: el saldo es el primer renglón que empieza con un número y nombra los créditos (`crédit`,
- * `credit`, `punt`, `point`, en cualquier conjugación), y la hora es la primera que aparece en los renglones
- * siguientes — el formato `HH:MM` (o `HH h MM`) no cambia con el idioma. `renueva` es la próxima vez que llega. Una
- * cuenta que aún no gastó dice la hora de ahora (se leyó dos veces, y la hora cambió con el reloj): entonces no hay
- * `renueva`. `null` si no dice cuántos quedan.
+ * El saldo, del texto de los renglones de créditos del menú de la cuenta. Son hasta dos, y se suman, porque Flow gasta
+ * de los dos (leído el 26 de noviembre de 2026):
+ * - Los de Google Flow: «20 créditos de Google Flow» y cuándo se renuevan. En una cuenta gratis, «Los créditos se
+ *   actualizan todos los días a la(s) 12:02 p.m.» (los 50 de cada día): eso es `renueva`. Una de pago tiene esos 50 y
+ *   los de su plan en un solo número, y debajo solo la fecha de los del plan: «238 puntos de Google Flow» y «Se
+ *   restablece el 24 dic a las 15:55» (leído el 27 de noviembre de 2026 en una Plus, 50 al día más 200 al mes). Eso es
+ *   `delMes`, y no dice cuándo vuelve a tener créditos: los de cada día le llegan antes.
+ * - Los de IA, comprados: «120 créditos de IA» y «Se usan cuando te quedas sin créditos de Google Flow». Una cuenta de
+ *   pago sin créditos de Flow solo tiene este renglón, con todo lo suyo.
+ *
+ * Va en el idioma de la cuenta: «50 puntos de Google Flow» y «…a diario a las 17:11» en el español de España, «50 Google
+ * Flow credits» y «1,000 AI credits» en inglés (la palabra no va pegada al número), y los miles como los escribe cada
+ * uno («1,000», «1.000», «1 000»). La hora es la del equipo, como la de Edge: `renueva` es la próxima vez que llega. Una
+ * cuenta gratis que aún no gastó dice la hora de ahora (se leyó dos veces, y la hora cambió con el reloj): entonces no
+ * hay `renueva`. `null` si no dice cuántos quedan.
  */
 export function saldoDe(texto: string, ahora: number): Saldo | null {
   const renglones = texto.split('\n')
-  // Entre el número y la palabra de créditos puede haber hasta tres palabras (el nombre del producto), pero ninguna
-  // puede empezar con dígito: así «12 videos · 50 credits» no se confunde con el saldo.
-  const i = renglones.findIndex((r) => /^\s*\d[\d.,]*\s+(?:[^\d\s]\S*\s+){0,3}?(cr[eé]di|punt|point)/i.test(r))
+  // Un renglón que dice cuántos empieza con el número; los demás («Los créditos se actualizan…»), con una palabra.
+  const cuantos = renglones.map((r) => {
+    if (!PALABRA_CREDITOS.test(r)) return undefined
+    // «12 videos · 50 credits» no empieza por sus créditos: el número de ellos es el que va pegado a la palabra.
+    if (/^\s*\d[\d.,\s]*(v[ií]deo|video|generaci)/i.test(r)) {
+      return r.match(/(\d[\d.,\s]*?)\s+(?:[^\d\s]\S*\s+){0,4}?(?:cr[eé]dit|puntos?\b|points?\b)/i)?.[1]
+    }
+    return r.match(/^\s*(\d[\d.,\s]*)/)?.[1]
+  })
+  const i = cuantos.findIndex((c) => c !== undefined)
   if (i < 0) return null
-  const creditos = Number(renglones[i].match(/\d[\d.,]*/)![0].replace(/[.,]/g, ''))
-  const h = renglones
-    .slice(i + 1, i + 4)
-    .map((r) => /(\d{1,2})\s*[:h]\s*(\d{2})\s*([ap])\.?\s*m\.?/i.exec(r) ?? /(\d{1,2})\s*[:h]\s*(\d{2})/.exec(r))
-    .find((m): m is RegExpExecArray => !!m)
+  const creditos = cuantos.reduce((n, c) => n + (c ? Number(c.replace(/\D/g, '')) : 0), 0)
+  // Cuándo se renuevan va bajo el primer renglón, el de los de Flow: los de IA no se renuevan.
+  const bajo = renglones.slice(i + 1, i + 4)
+  const diario = bajo.find((r) => /d[ií]a|diari|daily|day|quotidien/i.test(r))
+  const conFecha = diario ? undefined : bajo.map((r) => ({ r, dia: diaDe(r, ahora) })).find((x) => x.dia)
+  // Ni «diario» ni fecha (el francés «renouvelés à 20 h 15» no dice «quotidien»): la primera hora que haya abajo es la
+  // de la renovación de cada día, como antes.
+  const conHora = diario ?? conFecha?.r ?? bajo.find((r) => HORA.test(r))
+  const h = conHora?.match(HORA)
   if (!h) return { creditos }
-  const ampm = h[3]?.toLowerCase()
-  const hora = ampm ? (Number(h[1]) % 12) + (ampm === 'p' ? 12 : 0) : Number(h[1])
-  const d = new Date(ahora)
+  const hora = h[3] ? (Number(h[1]) % 12) + (h[3].toLowerCase() === 'p' ? 12 : 0) : Number(h[1])
+  const d = new Date(conFecha?.dia ?? ahora)
   d.setHours(hora, Number(h[2]), 0, 0)
+  if (conFecha) return d.getTime() > ahora ? { creditos, delMes: d.getTime() } : { creditos }
   if (d.getTime() <= ahora) d.setDate(d.getDate() + 1)
   const falta = d.getTime() - ahora
   return falta < HOLGURA || falta > 24 * 60 * 60_000 - HOLGURA ? { creditos } : { creditos, renueva: d.getTime() }
@@ -160,8 +212,8 @@ export function saldoDeRpc(cuerpo: string, ahora: number): Saldo | null {
   return saldo
 }
 
-/** Lo menos que cuesta un video (Omni 1.1 Flash en 360p): con menos, la cuenta no hace ninguno hasta que se renueve. */
-export const VIDEO_MAS_BARATO = 6
+/** Lo menos que cuesta un video (Omni 1.2 Flash en 360p): con menos, la cuenta no hace ninguno hasta que se renueve. */
+export const VIDEO_MAS_BARATO = 8
 
 /**
  * Lo que le queda a una cuenta ahora, de su último saldo leído. El número vale hasta su renovación (`renueva`): pasada
@@ -262,6 +314,29 @@ export function descansoNuevo(motivo: Motivo, ahora: number, previo?: Descanso, 
   const largo = motivo === 'frenada' ? Math.min(FRENADA_MAXIMA, DESCANSO.frenada * 2 ** (veces! - 1)) : DESCANSO[motivo]
   const hasta = motivo === 'creditos' && renueva && renueva > ahora ? renueva : ahora + largo
   return { hasta, motivo, ...(veces ? { veces } : {}), ...(dicho ? { dicho: dicho.slice(0, 300) } : {}) }
+}
+
+/**
+ * El motivo, de un aviso de Vids al pedir (en el idioma de la cuenta), o `null` si no es de cupo. Se vio en su página
+ * (23 de noviembre de 2026): «Has alcanzado el límite de vídeos que puedes generar en Vids.» es el cupo, que se renueva
+ * cada mes, y «Has alcanzado un límite provisional de generación de vídeos. Espera un minuto…», una frenada corta.
+ */
+export function motivoDeVids(aviso: string): Motivo | null {
+  if (/provisional|temporar|un minuto|a minute/i.test(aviso)) return 'frenada'
+  if (/l[ií]mite|limit|cuota|quota/i.test(aviso)) return 'creditos'
+  return null
+}
+
+/**
+ * El descanso de Vids, aparte del de Flow: sin cupo, hasta que se renueve (el día 1 a las 00:00 de California, unas 8:00
+ * UTC; en verano es una hora antes, y probar de más solo tarda); frenada, 2 min, que es lo que pide su aviso.
+ */
+export function descansoVids(motivo: Motivo, ahora: number): Descanso {
+  if (motivo === 'creditos') {
+    const d = new Date(ahora)
+    return { hasta: Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1, 8), motivo }
+  }
+  return { hasta: ahora + (motivo === 'frenada' ? 2 * 60_000 : DESCANSO.sesion), motivo }
 }
 
 /** Lo que dice Flow cuando frena una cuenta: que pide mucho o que vio «actividad inusual» / «uso inusual» (en el idioma de la cuenta). */

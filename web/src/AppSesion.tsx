@@ -15,6 +15,7 @@ import { Timeline } from './Timeline'
 import { compact, duration } from './items'
 import { Pedir } from './AppBarra'
 import { elegidoAMano, go, guardarRespuesta, leerRespuesta } from './AppBase'
+import { rutaEditorImagen } from '../../shared/estilos-imagen'
 
 const SIN_TAREAS: string[] = []
 
@@ -33,14 +34,16 @@ export const SessionView = memo(function SessionView({ id, session, card, models
   const totals = useResumen(id)
   // Un video del lote que espera su turno arranca con su propio mensaje: un clic no le manda otro.
   const pendiente = !!session?.pendiente
-  const onResponder = useMemo(() => (pendiente ? undefined : (text: string) => api(`/api/sessions/${id}/send`, { text })), [id, pendiente])
+  // El chat de una imagen del estudio no se escribe: se ve y se abre en el editor.
+  const deImagen = !!session?.imagenEstudio
+  const onResponder = useMemo(() => (pendiente || deImagen ? undefined : (text: string) => api(`/api/sessions/${id}/send`, { text })), [id, pendiente, deImagen])
   const navegador = useNavegadorAbierto(id)
   if (!session) return <div className="empty">{fallo ? `No se pudo abrir este hilo: ${fallo}` : 'Cargando…'}</div>
   const subagente = abierto?.sesion === session.id ? abierto.id : undefined
   const trabaja = session.running || !!session.background?.length
   const head = (extra?: ReactNode) => (
     <header className="session-head">
-      <span className="session-icon"><Icon icon={card?.icon ?? '•'} /></span>
+      <span className="session-icon"><Icon icon={deImagen ? 'imagen' : (card?.icon ?? '•')} /></span>
       <NombreDelHilo key={session.id} session={session} />
       <span className="spacer" />
       {totals.ms > 0 && <span className="muted small">{duration(totals.ms)}</span>}
@@ -61,7 +64,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
         <MarcaAgente de={proveedorDe(session.model)} />
       </button>
       {extra}
-      <BotonNavegador hilo={session.id} trabajando={trabaja} />
+      {!deImagen && <BotonNavegador hilo={session.id} trabajando={trabaja} />}
     </header>
   )
   const chat = (bloqueo?: string) => (
@@ -78,6 +81,11 @@ export const SessionView = memo(function SessionView({ id, session, card, models
       />
       {/* Oculto y no quitado: guarda lo que escribías, y una cita del subagente le llega. */}
       <div className="session-composer" hidden={!!subagente}>
+        {deImagen && session.imagenEstudio && (
+          <p className="muted small historial-imagen-aviso">
+            Este chat es de una imagen: <a href={rutaEditorImagen(session.imagenEstudio)}>ábrela en el editor</a> para pedirle otro cambio.
+          </p>
+        )}
         {session.pendiente && (
           <div className="queue">
             <div className="queued">
@@ -106,7 +114,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
         )}
         {/* Lo elegido en el video (un elemento, una escena, un tramo): el mensaje lo lleva delante. */}
         {esDeEstudio(card) && <ReferenciaVideo sessionId={session.id} />}
-        <Composer
+        {deImagen ? null : <Composer
           key={`composer:${session.id}`}
           bloqueo={bloqueo}
           models={models.filter((m) => proveedorDe(m.id) === proveedorDe(session.model))}
@@ -123,7 +131,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
           onChoice={(c) => api(`/api/sessions/${session.id}/model`, c).then(() => elegidoAMano(c))}
           onStop={() => api(`/api/sessions/${session.id}/stop`, {})}
           onSend={(text, _choice, images) => api(`/api/sessions/${session.id}/send`, { text: conReferencia(session.id, text), images })}
-        />
+        />}
       </div>
     </>
   )
@@ -132,7 +140,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
   // Lo que deja un hilo de Ideas se ve en la sección, en la carpeta de su canal (su `cwd`).
   const canal = card?.id === IDEAS_CARD.id || card?.id === CANAL_CARD.id ? session.cwd.split(/[\\/]/).filter(Boolean).pop() : undefined // ideas
   return (
-    <div className="session">
+    <div className={deImagen ? 'session historial-imagen' : 'session'}>
       {head(
         canal && (
           <button className="ghost small" onClick={() => go({ kind: 'ideas', canalId: canal })}>
@@ -143,7 +151,7 @@ export const SessionView = memo(function SessionView({ id, session, card, models
       {/* El chat no cambia de sitio al abrir el navegador: no se vuelve a montar. */}
       <div className="session-cuerpo">
         <div className="session-chat">{chat()}</div>
-        {navegador && <PanelNavegador hilo={session.id} trabajando={trabaja} />}
+        {navegador && !deImagen && <PanelNavegador hilo={session.id} trabajando={trabaja} />}
       </div>
     </div>
   )

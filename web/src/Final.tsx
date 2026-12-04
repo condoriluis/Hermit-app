@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Card, SessionMeta, VideoFinal } from '../../shared/types'
 import { api } from './api'
+import { SubtitulosEntrega } from './Subtitulos'
 import { YoutubeBoton } from './Youtube'
 import './Final.css'
 
@@ -67,6 +68,7 @@ export function Final({ session, card, carpeta, finales }: { session: SessionMet
           Ver en la carpeta
         </button>
       </div>
+      <SubtitulosEntrega key={session.id} sessionId={session.id} finales={finales} />
       <div className="final-cambios">
         <span className="muted small">¿Algún cambio?</span>
         {cambios.map((c) => (

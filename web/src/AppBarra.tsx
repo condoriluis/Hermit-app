@@ -1,12 +1,13 @@
 import { memo, type ReactNode, useEffect, useState } from 'react'
 import type { AvanceCorto, Card, SessionMeta } from '../../shared/types'
 import { api } from './api'
-import { Confirm } from './Confirm'
+import { BorrarChats } from './BorrarChats'
 import { threadRef } from './etiquetas'
 import { Icon } from './Composer'
 import { TituloDeFila, vistaDeVideo, type Vista } from './Barra'
 import { Renombrar } from './Renombrar'
 import { Icono } from './Iconos'
+import { aProyecto, ElegirProyecto } from './Proyectos'
 
 export type AccionesFila = {
   clic(s: SessionMeta, e: React.MouseEvent): void
@@ -66,9 +67,11 @@ export const FilaHilo = memo(function FilaHilo({ s, icono, activa, marcada, pleg
  * El clic derecho sobre un hilo. «Copiar referencia» copia la ruta de su historial: pegada en otro hilo, el agente la
  * lee y tiene el contexto, trabaje donde trabaje. «Renombrar» lo renombra en su fila, como el doble clic.
  */
-export function SessionMenu({ session, x, y, app, onClose, onSelect, onDeleted, onRename }: { session: SessionMeta; x: number; y: number; app: string; onClose(): void; onSelect(): void; onDeleted(id: string): void; onRename(): void }) {
+export function SessionMenu({ session, x, y, app, proyectos, onClose, onSelect, onDeleted, onRename }: { session: SessionMeta; x: number; y: number; app: string; proyectos: string[]; onClose(): void; onSelect(): void; onDeleted(id: string): void; onRename(): void }) {
   const [error, setError] = useState('')
   const [borrar, setBorrar] = useState(false)
+  // «Mover a un proyecto»: el menú cambia a la lista de carpetas.
+  const [aCarpeta, setACarpeta] = useState(false)
   const busy = session.running || !!session.background?.length
 
   useEffect(() => {
@@ -94,23 +97,24 @@ export function SessionMenu({ session, x, y, app, onClose, onSelect, onDeleted, 
   // Eliminar pregunta con el mismo modal que eliminar varios; el menú se va mientras tanto.
   if (borrar)
     return (
-      <Confirm
-        title={`¿Eliminar «${session.title}»?`}
-        action="Eliminar"
-        danger
+      <BorrarChats
+        hilos={[session]}
+        ocupados={session.running || session.background?.length ? 1 : 0}
         onClose={onClose}
-        onConfirm={async () => {
-          await api(`/api/sessions/${session.id}/delete`, {})
-          onDeleted(session.id)
+        onDeleted={(ids) => {
+          onDeleted(ids[0])
+          onClose()
         }}
-      >
-        Se borra su historial y no se puede deshacer.
-      </Confirm>
+      />
     )
 
   return (
     <div className="menu-backdrop" onClick={onClose} onContextMenu={(e) => (e.preventDefault(), onClose())}>
-      <div className="menu" style={{ left: Math.min(x, innerWidth - 230), top: Math.min(y, innerHeight - 180) }} onClick={(e) => e.stopPropagation()}>
+      <div className="menu" style={{ left: Math.min(x, innerWidth - 230), top: Math.max(8, Math.min(y, innerHeight - (aCarpeta ? 110 + 34 * proyectos.length : 220))) }} onClick={(e) => e.stopPropagation()}>
+        {aCarpeta ? (
+          <ElegirProyecto proyectos={proyectos} actual={session.proyecto} onElegir={(p) => run(() => aProyecto([session.id], p))} />
+        ) : (
+          <>
         <button
           title="Para dárselo como contexto a otro hilo"
           onClick={() => run(() => navigator.clipboard.writeText(threadRef(session.title, session.id, app)))}
@@ -120,6 +124,9 @@ export function SessionMenu({ session, x, y, app, onClose, onSelect, onDeleted, 
         <button title="También con doble clic en el hilo" onClick={() => run(async () => onRename())}>
           Renombrar
         </button>
+        <button title="Lo junta en una carpeta de la barra lateral" onClick={() => setACarpeta(true)}>
+          {session.proyecto ? 'Mover a otro proyecto' : 'Mover a un proyecto'}
+        </button>
         <button title="Para archivar o eliminar varios a la vez (también con Ctrl+clic)" onClick={() => run(async () => onSelect())}>
           Seleccionar
         </button>
@@ -127,6 +134,8 @@ export function SessionMenu({ session, x, y, app, onClose, onSelect, onDeleted, 
         <button className="danger" disabled={busy} title={busy ? 'El agente sigue trabajando en este hilo' : undefined} onClick={() => setBorrar(true)}>
           Eliminar
         </button>
+          </>
+        )}
         {error && <div className="bad small menu-error">{error}</div>}
       </div>
     </div>
@@ -137,8 +146,11 @@ export function SessionMenu({ session, x, y, app, onClose, onSelect, onDeleted, 
  * La barra de los hilos seleccionados: copiar sus referencias, archivarlos o eliminarlos de una vez. Archivar los desarchiva si ya lo estaban
  * todos. Los que siguen trabajando no se eliminan.
  */
-export function SelectBar({ picked, y, app, onClose, onDeleted }: { picked: SessionMeta[]; y: number; app: string; onClose(): void; onDeleted(ids: string[]): void }) {
+export function SelectBar({ picked, y, app, proyectos, onClose, onDeleted }: { picked: SessionMeta[]; y: number; app: string; proyectos: string[]; onClose(): void; onDeleted(ids: string[]): void }) {
   const [asking, setAsking] = useState(false)
+  const [aCarpeta, setACarpeta] = useState(false)
+  // Si todos van en la misma carpeta, se ofrece sacarlos de ella.
+  const mismo = new Set(picked.map((s) => s.proyecto)).size === 1 ? picked[0]?.proyecto : undefined
   const [error, setError] = useState('')
   const [copied, setCopied] = useState(false)
   const allArchived = picked.length > 0 && picked.every((s) => s.archived)
@@ -147,10 +159,20 @@ export function SelectBar({ picked, y, app, onClose, onDeleted }: { picked: Sess
 
   useEffect(() => {
     if (asking) return // el Escape es del modal
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    // Con la lista de carpetas abierta, Escape solo la cierra.
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && (aCarpeta ? setACarpeta(false) : onClose())
     addEventListener('keydown', onKey)
     return () => removeEventListener('keydown', onKey)
-  }, [asking, onClose])
+  }, [asking, aCarpeta, onClose])
+
+  async function aCarpetaDe(proyecto: string) {
+    try {
+      await aProyecto(picked.map((s) => s.id), proyecto)
+      onClose()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+    }
+  }
 
   async function archive() {
     try {
@@ -186,6 +208,9 @@ export function SelectBar({ picked, y, app, onClose, onDeleted }: { picked: Sess
         <button disabled={!picked.length} onClick={archive}>
           {allArchived ? 'Desarchivar' : 'Archivar'}
         </button>
+        <button disabled={!picked.length} aria-expanded={aCarpeta} title="Los junta en una carpeta de la barra lateral" onClick={() => setACarpeta(!aCarpeta)}>
+          A un proyecto
+        </button>
         <button className="danger" disabled={!free.length} onClick={() => setAsking(true)}>
           Eliminar
         </button>
@@ -193,20 +218,21 @@ export function SelectBar({ picked, y, app, onClose, onDeleted }: { picked: Sess
           ✕
         </button>
       </div>
+      {aCarpeta && (
+        <div className="menu select-proyecto">
+          <ElegirProyecto proyectos={proyectos} actual={mismo} onElegir={aCarpetaDe} />
+        </div>
+      )}
       {asking && (
-        <Confirm
-          title={free.length === 1 ? `¿Eliminar «${free[0].title}»?` : `¿Eliminar ${free.length} hilos?`}
-          action="Eliminar"
-          danger
+        <BorrarChats
+          hilos={free}
+          ocupados={busy}
           onClose={() => setAsking(false)}
-          onConfirm={async () => {
-            await Promise.all(free.map((s) => api(`/api/sessions/${s.id}/delete`, {})))
-            onDeleted(free.map((s) => s.id))
+          onDeleted={(ids) => {
+            onDeleted(ids)
             onClose()
           }}
-        >
-          Se borra su historial y no se puede deshacer.{busy > 0 && ` ${busy === 1 ? 'Uno sigue trabajando y se queda' : `${busy} siguen trabajando y se quedan`}.`}
-        </Confirm>
+        />
       )}
     </div>
   )

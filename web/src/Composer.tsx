@@ -1,9 +1,12 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { GastoFlow, Model } from '../../shared/types'
 import { proveedorDe, type Proveedor } from '../../shared/providers'
 import { imageUrl, Thumbs, type Attached } from './Images'
 import { ElegirImagen } from './ElegirImagen'
 import { esIcono, Icono } from './Iconos'
+import { Logo } from './Logos'
+import { VistaAyuda } from './Ayuda'
+import { Dictado } from './Dictado'
 import { FlowEnUso, LimitesContexto } from './LimitesContexto'
 import { invocacion, LINK, LINK_ICON, linkParts, QUOTE_EVENT, QUOTE_ICON, quoteRef, THREAD, THREAD_ICON, threadIconOf } from './etiquetas'
 
@@ -334,6 +337,9 @@ function Uso({ used, max, proveedor, flow, onCompactar }: { used: number; max: n
  * (el compositor suele vivir abajo), salvo que arriba no quepa: en «Nuevo chat» el compositor está cerca del borde.
  * Se cierra al elegir, al hacer clic fuera o con Escape. También lo usa Opciones → Redes.
  */
+/** Desde cuántas opciones un desplegable con `buscar` enseña su buscador (`Picker`). */
+const BUSCAR_DESDE = 20
+
 /** Un selector de la barra avisa al composer cuando su menú se abre o cierra. */
 const MenusContexto = createContext<((abierto: boolean) => void) | null>(null)
 
@@ -346,10 +352,41 @@ export function Picker(props: {
   flotante?: boolean
   value: string
   disabled?: boolean
-  groups: { label: string; options: { value: string; label: ReactNode }[] }[]
+  /** En una página, no en el compositor: se abre hacia abajo si cabe, y su lista es al menos tan ancha como el botón. */
+  abajo?: boolean
+  /** Qué se elige, para quien no ve; y la ayuda al pasar el ratón. */
+  nombre?: string
+  titulo?: string
+  /** Con más de `BUSCAR_DESDE` opciones, un buscador arriba de la lista. */
+  buscar?: boolean
+  /** `detalle` va a la derecha de la opción, apagado (lo que cuesta y tarda cada modelo). Con `proveedor`, su logo; con `logo`, el de esa opción. */
+  groups: { label: string; proveedor?: string; options: { value: string; label: ReactNode; detalle?: string; logo?: string }[] }[]
+  /** Lo mismo que `nombre`, para quien no ve. */
+  etiqueta?: string
+  /**
+   * Una ayuda por opción (las del editor de imágenes): un botón de información a su lado que, al pasar el ratón o al
+   * enfocarlo, enseña `vista` junto a la lista (`Ayuda.tsx`).
+   */
+  ayuda?: { etiqueta(value: string): string | undefined; vista(value: string): ReactNode }
   onChange(value: string): void
 }) {
   const [open, setOpen] = useState(false)
+  const [vista, setVista] = useState<{ valor: string; ancla: HTMLButtonElement }>()
+  const esperaVista = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const idVista = useId()
+  const mantenerVista = () => clearTimeout(esperaVista.current)
+  const mostrarVista = (valor: string, ancla: HTMLButtonElement) => {
+    mantenerVista()
+    setVista((actual) => (actual?.ancla === ancla ? actual : { valor, ancla }))
+  }
+  const ocultarVista = () => {
+    mantenerVista()
+    esperaVista.current = setTimeout(() => setVista(undefined), 180)
+  }
+  useEffect(() => {
+    if (!open) setVista(undefined)
+    return () => clearTimeout(esperaVista.current)
+  }, [open])
   // Hacia dónde se abre y cuánto alto le cabe; se mide al abrir.
   const [place, setPlace] = useState({ down: false, max: 360, left: 0, edge: 0, width: 280 })
   const root = useRef<HTMLDivElement>(null)
@@ -361,14 +398,21 @@ export function Picker(props: {
     estaba.current = open
   }, [open, avisar])
   useEffect(() => () => void (estaba.current && avisar?.(false)), [avisar])
+  const [busca, setBusca] = useState('')
+  const largo = !!props.buscar && props.groups.reduce((n, g) => n + g.options.length, 0) > BUSCAR_DESDE
+  const palabras = largo ? busca.toLowerCase().split(/\s+/).filter(Boolean) : []
+  const groups = palabras.length
+    ? props.groups.map((g) => ({ ...g, options: g.options.filter((o) => palabras.every((p) => `${g.label} ${typeof o.label === 'string' ? o.label : ''}`.toLowerCase().includes(p))) })).filter((g) => g.options.length)
+    : props.groups
 
   const toggle = () => {
+    if (!open) setBusca('')
     if (!open && root.current) {
       const r = root.current.getBoundingClientRect()
       const above = r.top - 16
       const below = innerHeight - r.bottom - 16
-      const down = above < 360 && below > above
-      const width = Math.min(props.menuWidth ?? 280, innerWidth - 24)
+      const down = props.abajo ? below >= 220 || below > above : above < 360 && below > above
+      const width = Math.min(props.menuWidth ?? (props.abajo ? Math.max(220, r.width) : 280), innerWidth - 24)
       setPlace({ down, max: Math.max(0, Math.min(360, down ? below : above)), left: Math.max(12, Math.min(r.left, innerWidth - width - 12)), edge: down ? r.bottom + 8 : innerHeight - r.top + 8, width })
     }
     setOpen(!open)
@@ -391,9 +435,12 @@ export function Picker(props: {
     // Que se vea la opción elegida aunque la lista sea larga.
     const elegido = menu.current?.querySelector<HTMLButtonElement>('.picker-option.on')
     elegido?.scrollIntoView({ block: 'nearest' })
-    if (props.flotante) (elegido ?? menu.current?.querySelector<HTMLButtonElement>('.picker-option'))?.focus({ preventScroll: true })
+    // Con buscador, el foco va a él para escribir: aquí y no con `autoFocus`, que en la capa superior llega antes de que se vea.
+    if (largo) menu.current?.querySelector<HTMLInputElement>('.picker-buscar')?.focus({ preventScroll: true })
+    else if (props.flotante) (elegido ?? menu.current?.querySelector<HTMLButtonElement>('.picker-option'))?.focus({ preventScroll: true })
     const mover = (e: Event) => {
-      if (props.flotante && !menu.current?.contains(e.target as Node)) setOpen(false)
+      if (menu.current?.contains(e.target as Node)) return setVista(undefined)
+      if (props.flotante) setOpen(false)
     }
     addEventListener('resize', mover)
     addEventListener('scroll', mover, true)
@@ -407,7 +454,7 @@ export function Picker(props: {
 
   return (
     <div ref={root} className={`picker ${props.className ?? ''} ${open ? 'open' : ''}`}>
-      <button className="picker-trigger" disabled={props.disabled} aria-haspopup="listbox" aria-expanded={open} onClick={toggle} onKeyDown={(e) => {
+      <button type="button" className="picker-trigger" disabled={props.disabled} aria-label={props.nombre ?? props.etiqueta} title={props.titulo} aria-haspopup="listbox" aria-expanded={open} onClick={toggle} onKeyDown={(e) => {
         if (!open && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); toggle() }
       }}>
         {props.label}
@@ -425,40 +472,82 @@ export function Picker(props: {
             return
           }
           if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return
+          // En el buscador, Inicio y Fin mueven el cursor por lo escrito.
+          if (e.target instanceof HTMLInputElement && (e.key === 'Home' || e.key === 'End')) return
           e.preventDefault()
-          const opciones = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('.picker-option') ?? [])
+          const opciones = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('.picker-option, .picker-info') ?? [])
           const actual = opciones.indexOf(document.activeElement as HTMLButtonElement)
           const siguiente = e.key === 'Home' ? 0 : e.key === 'End' ? opciones.length - 1 : (actual + (e.key === 'ArrowDown' ? 1 : -1) + opciones.length) % opciones.length
           opciones[siguiente]?.focus()
         }}>
-          {props.groups.map((g) => (
-            <div key={g.label} className="picker-group">
-              <span className="picker-label">{g.label}</span>
-              {g.options.map((o) => (
-                <button
-                  key={o.value}
-                  role="option"
-                  aria-selected={o.value === props.value}
-                  className={`picker-option ${o.value === props.value ? 'on' : ''}`}
-                  onClick={() => {
-                    setOpen(false)
-                    // El foco vuelve al trigger: si se queda en la opción, al desmontarse el menú cae a body
-                    // y el composer pierde :focus-within (las opciones del estilo se esconderían).
-                    root.current?.querySelector<HTMLButtonElement>('.picker-trigger')?.focus()
-                    if (o.value !== props.value) props.onChange(o.value)
-                  }}
-                >
-                  {o.label}
-                  {o.value === props.value && (
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 6 9 17l-5-5" />
-                    </svg>
-                  )}
-                </button>
-              ))}
+          {largo && (
+            <input
+              className="picker-buscar"
+              placeholder="Buscar"
+              aria-label="Buscar en la lista"
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && menu.current?.querySelector<HTMLButtonElement>('.picker-option')?.click()}
+            />
+          )}
+          {largo && !groups.length && <span className="picker-label">Nada con ese nombre</span>}
+          {groups.map((g) => (
+            <div key={g.label} className="picker-group" data-proveedor={g.proveedor}>
+              <span className="picker-label">{g.proveedor && <Logo de={g.proveedor} chico />}{g.label}</span>
+              {g.options.map((o) => {
+                const opcion = (
+                  <button
+                    type="button"
+                    key={o.value}
+                    role="option"
+                    aria-selected={o.value === props.value}
+                    className={`picker-option ${o.value === props.value ? 'on' : ''}`}
+                    onClick={() => {
+                      setOpen(false)
+                      // El foco vuelve al trigger: si se queda en la opción, al desmontarse el menú cae a body
+                      // y el composer pierde :focus-within (las opciones del estilo se esconderían).
+                      root.current?.querySelector<HTMLButtonElement>('.picker-trigger')?.focus()
+                      if (o.value !== props.value) props.onChange(o.value)
+                    }}
+                  >
+                    {o.logo ? <span className="picker-modelo-logo"><Logo de={o.logo} chico />{o.label}</span> : o.label}
+                    {o.detalle && <span className="picker-detalle">{o.detalle}</span>}
+                    {o.value === props.value && (
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M20 6 9 17l-5-5" />
+                      </svg>
+                    )}
+                  </button>
+                )
+                const ayuda = props.ayuda?.etiqueta(o.value)
+                if (!ayuda) return opcion
+                return (
+                  <div className="picker-fila-info" key={o.value}>
+                    {opcion}
+                    <button
+                      type="button"
+                      className="picker-info"
+                      aria-label={`Información: ${ayuda}`}
+                      aria-describedby={vista?.valor === o.value ? idVista : undefined}
+                      onPointerEnter={(e) => e.pointerType !== 'touch' && mostrarVista(o.value, e.currentTarget)}
+                      onPointerLeave={ocultarVista}
+                      onFocus={(e) => e.currentTarget.matches(':focus-visible') && mostrarVista(o.value, e.currentTarget)}
+                      onBlur={ocultarVista}
+                      onClick={(e) => mostrarVista(o.value, e.currentTarget)}
+                    >
+                      <Icono de="informacion" />
+                    </button>
+                  </div>
+                )
+              })}
             </div>
           ))}
         </div>
+      )}
+      {open && vista && menu.current && props.ayuda && (
+        <VistaAyuda id={idVista} ancla={vista.ancla} menu={menu.current} mantener={mantenerVista} ocultar={ocultarVista}>
+          {props.ayuda.vista(vista.valor)}
+        </VistaAyuda>
       )}
     </div>
   )
@@ -558,6 +647,27 @@ export function Composer(props: {
     setText(read(el))
     const shown = new Set(Array.from(el.querySelectorAll<HTMLElement>('[data-src]'), (c) => c.dataset.src))
     setImages((list) => list.filter((i) => !i.chip || shown.has(i.src)))
+  }
+
+  /**
+   * Lo dictado (`Dictado.tsx`) entra al final del campo, en un solo trozo provisional que Deepgram corrige mientras
+   * hablas; al confirmarlo, el siguiente empieza otro. No sigue al cursor: reemplazar el texto provisional lo movería.
+   */
+  const dictando = useRef<HTMLSpanElement | null>(null)
+  function textoDictado(texto: string, final: boolean) {
+    const campo = box.current
+    if (!campo) return
+    let trozo = dictando.current
+    if (trozo && !campo.contains(trozo)) trozo = dictando.current = null
+    if (!trozo && texto) {
+      trozo = document.createElement('span')
+      campo.append(document.createTextNode(read(campo).trim() ? ' ' : ''), trozo)
+      dictando.current = trozo
+    }
+    if (!trozo) return
+    trozo.textContent = texto
+    if (final) dictando.current = null
+    sync()
   }
 
   /** Pone algo donde está el cursor, o al final si el cursor no está en el campo. */
@@ -805,6 +915,7 @@ export function Composer(props: {
         {props.context && <Uso {...props.context} proveedor={proveedorDe(choice?.model ?? '')} flow={props.flow} onCompactar={props.onCompactar} />}
         {uploading > 0 && <span className="muted small">Subiendo…</span>}
         {error && <span className="bad small">{error}</span>}
+        <Dictado onTexto={textoDictado} onFin={() => (dictando.current = null)} />
         {(!trabajando || !empty) && (
           <button
             className="send"

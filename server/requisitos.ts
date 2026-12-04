@@ -322,9 +322,31 @@ async function instalarPython(app: string) {
 }
 
 /**
- * FFmpeg y FFprobe ya compilados, de la 9.0, en `BAJADAS_BIN`: en Mac, los de Martin Riedl (para Apple Silicon o Intel);
- * en Windows y Linux, los de BtbN, estáticos. En Windows antes iban con winget, pero el que trae un Windows sin
- * actualizar (la 1.3) no conoce sus opciones y solo enseñaba su ayuda, y hay Windows sin winget.
+ * La URL del FFmpeg de BtbN (hoy FFmpeg-Builds/FFmpeg-Builds) para esta plataforma. Los `n*` de la release `latest`
+ * llevan la versión en el nombre dos veces (`ffmpeg-n9.1-latest-win64-gpl-9.1.zip`) y la sueltan al salir la
+ * siguiente: escribirla a mano la dejó en 404 el día que llegó la n9.1. Se pregunta a la API cuál es la más nueva.
+ */
+async function ffmpegDeBtbN(plataforma: string, ext: 'zip' | 'tar.xz'): Promise<string> {
+  const r = await fetch('https://api.github.com/repos/FFmpeg-Builds/FFmpeg-Builds/releases/latest', {
+    headers: { 'User-Agent': 'Hermit', Accept: 'application/vnd.github+json' },
+    signal: AbortSignal.timeout(60_000)
+  })
+  if (!r.ok) throw new Error(`No se pudo leer los envases de FFmpeg (${r.status})`)
+  const { assets } = (await r.json()) as { assets?: { name: string }[] }
+  const patron = new RegExp(`^ffmpeg-n(\\d+(?:\\.\\d+)*)-latest-${plataforma}-gpl-[\\d.]+\\.${ext === 'zip' ? 'zip' : 'tar\\.xz'}$`)
+  const candidatos = (assets ?? [])
+    .map((a) => ({ nombre: a.name, v: patron.exec(a.name)?.[1] }))
+    .filter((x): x is { nombre: string; v: string } => !!x.v)
+    .sort((x, y) => y.v.localeCompare(x.v, undefined, { numeric: true }))
+  if (!candidatos.length) throw new Error(`La última versión de FFmpeg ya no trae build para ${plataforma}`)
+  return `https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/latest/${candidatos[0].nombre}`
+}
+
+/**
+ * FFmpeg y FFprobe ya compilados en `BAJADAS_BIN`: en Mac, los de Martin Riedl (para Apple Silicon o Intel, su
+ * «latest» se actualiza solo); en Windows y Linux, los de BtbN, estáticos (`ffmpegDeBtbN`). En Windows antes iban con
+ * winget, pero el que trae un Windows sin actualizar (la 1.3) no conoce sus opciones y solo enseñaba su ayuda, y hay
+ * Windows sin winget.
  */
 async function instalarFfmpeg(app: string) {
   const aparte = join(tmpdir(), `hermit-ffmpeg-${Date.now()}`)
@@ -334,7 +356,8 @@ async function instalarFfmpeg(app: string) {
   try {
     if (WINDOWS) {
       const zip = join(aparte, 'ffmpeg.zip')
-      await bajar(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-win${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}-gpl-9.0.zip`, zip)
+      const plataforma = `win${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}`
+      await bajar(await ffmpegDeBtbN(plataforma, 'zip'), zip)
       // El `tar` de Windows abre zips; el de Git, si va antes en el PATH, no.
       const tar = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
       await ejecutar(tar, ['-xf', zip, '-C', aparte, '--strip-components=2', '*/bin/ffmpeg.exe', '*/bin/ffprobe.exe'], app)
@@ -346,7 +369,8 @@ async function instalarFfmpeg(app: string) {
       }
     } else {
       const tar = join(aparte, 'ffmpeg.tar.xz')
-      await bajar(`https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n9.0-latest-linux${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}-gpl-9.0.tar.xz`, tar)
+      const plataforma = `linux${ARQUITECTURA === 'arm64' ? 'arm64' : '64'}`
+      await bajar(await ffmpegDeBtbN(plataforma, 'tar.xz'), tar)
       await ejecutar('tar', ['-xJf', tar, '-C', aparte, '--strip-components=2', '--wildcards', '*/bin/ffmpeg', '*/bin/ffprobe'], app)
     }
     for (const f of ['ffmpeg', 'ffprobe']) {

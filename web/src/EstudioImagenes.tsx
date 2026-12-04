@@ -1,14 +1,15 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { ESTILOS_IMAGEN, MODELO_RECORTE, MODELO_SUBIDA, PASOS_IMAGEN, type AjusteEdicionImagen, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen'
 import { FORMATOS_IMAGEN, IMAGEN_CHATGPT, MODELOS_IMAGEN } from '../../shared/flow'
 import { proveedorDe } from '../../shared/providers'
-import type { Model } from '../../shared/types'
+import type { Card, Model, SessionMeta } from '../../shared/types'
 import { api } from './api'
 import { gruposModelos, Picker } from './Composer'
 import { Confirm } from './Confirm'
 import { Dictado } from './Dictado'
 import { EditorImagen } from './EditorImagen'
 import { Icono } from './Iconos'
+import { MisImagenes } from './MisImagenes'
 import './EstudioImagenes.css'
 
 /**
@@ -38,6 +39,9 @@ const formatos = {
   '4:3': 'Apaisado',
   '3:4': 'Retrato'
 }
+/** La proporción de un formato («16:9» → 1.78) para el marco de la tarjeta, como `--img-ratio` de las piezas. */
+const razonImagen = (f: string) => { const [a, b] = f.split(':').map(Number); return b ? a / b : 1 }
+const formatoTexto = (f: string) => (f in formatos ? formatos[f as keyof typeof formatos] : f)
 
 function VistaFormato({ formato }: { formato: string }) {
   return <span className="imagen-formato-vista" data-formato={formato} aria-hidden="true"><span /></span>
@@ -127,7 +131,7 @@ function usarCargaGaleria(clave: string, editorAbierto: boolean) {
   }
 }
 
-export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; imagenId?: string; abrir(id: string): void }) {
+export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { models: Model[]; imagenId?: string; abrir(id: string): void; cards: Card[]; sessions: SessionMeta[] }) {
   const [estado, setEstado] = useState<Estado>()
   const [actualizar, setActualizar] = useState(0)
   const [estilo, setEstilo] = useState<EstiloImagen>('realista')
@@ -266,8 +270,8 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
   }
   return <section ref={galeria} className="estudio-imagenes">
     <header className="creacion-portada">
-      <img className="creacion-portada-fondo" src="/estudio-castillo.webp" alt="" width={1440} height={480} fetchPriority="high" decoding="async" />
-      <span className="creacion-portada-icono" aria-hidden="true"><Icono de="imagen" /></span>
+      <img className="creacion-portada-fondo" src="/estudio-imagenes-2.webp" alt="" width={1440} height={803} fetchPriority="high" decoding="async" />
+      <span className="creacion-portada-icono" aria-hidden="true"><Icono de="estrella" /></span>
       <div>
         <h1>Imágenes</h1>
         <p>Crea una imagen a partir de tu descripción.</p>
@@ -333,17 +337,23 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
       </form>
     </div>
     <section aria-label="Galería de imágenes">
-      <h2>Mis imágenes recientes</h2>
+      <header className="galeria-head">
+        <div>
+          <h2>Del estudio</h2>
+          <p className="muted">{estado ? `${estado.imagenes.length + estado.pedidos.length === 1 ? '1 imagen' : `${estado.imagenes.length + estado.pedidos.length} imágenes`}, de la más nueva a la más vieja.` : 'Buscando tus imágenes…'}</p>
+        </div>
+      </header>
       {estado && !estado.imagenes.length && !estado.pedidos.length && <div className="imagen-galeria-vacia"><Icono de="imagen" /><p>Tus imágenes generadas aparecerán aquí.</p></div>}
       <div className="imagen-galeria" ref={carga.contenedor}>
         {[...(estado?.pedidos ?? [])].reverse().map((imagen) => <article key={imagen.id}>
-          <div className="imagen-cargando" data-estado={imagen.estado} style={{ aspectRatio: imagen.formato.replace(':', ' / ') }} role={activo(imagen) ? 'status' : undefined}>
+          <div className="imagen-cargando" data-estado={imagen.estado} style={{ '--img-ratio': razonImagen(imagen.formato) } as CSSProperties} role={activo(imagen) ? 'status' : undefined}>
             {activo(imagen) ? <span className="imagen-matriz" aria-hidden="true" /> : <Icono de="imagen" />}
             <span className="imagen-cargando-etapa">{imagen.estado === 'error' ? 'No se pudo generar' : imagen.estado === 'en-fila' ? 'En cola' : imagen.paso ? PASOS_IMAGEN[imagen.paso] : 'Generando la imagen…'}</span>
+            <span className="video-forma">{formatoTexto(imagen.formato)}</span>
           </div>
           <div>
-            <p title={imagen.prompt}>{imagen.prompt}</p>
-            <small>{ESTILOS_IMAGEN[imagen.estilo].nombre} · {nombreModelo(imagen.modelo)} · {imagen.formato}</small>
+            <span className="pieza-titulo" title={imagen.prompt}>{imagen.prompt}</span>
+            <span className="pieza-dato">{ESTILOS_IMAGEN[imagen.estilo].nombre} · {nombreModelo(imagen.modelo)} · {imagen.formato}</span>
             {imagen.error && (avisoDeImagen(imagen.error)
               ? <p className="imagen-error">{avisoDeImagen(imagen.error)}</p>
               : <details className="imagen-error-detalle"><summary>Ver motivo</summary><p className="imagen-error">{imagen.error}</p></details>)}
@@ -354,12 +364,13 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
           </div>
         </article>)}
         {imagenesGaleria.map((imagen) => <article key={imagen.id}>
-          <button className="imagen-preview" data-imagen-id={imagen.id} style={{ aspectRatio: imagen.formato.replace(':', ' / ') }} aria-label={`Ver imagen: ${imagen.prompt}`} onClick={() => abrirEditor(imagen.id)}>{carga.mostrar(imagen.id) && <img src={url(imagen)} alt="" data-lista={carga.lista(imagen.id) || undefined} decoding="async" onLoad={(evento) => { const vista = evento.currentTarget; void vista.decode().then(() => { if (vista.isConnected) carga.terminar(imagen.id, true) }, () => { if (vista.isConnected) carga.terminar(imagen.id, false) }) }} onError={() => carga.terminar(imagen.id, false)} />}
+          <button className="imagen-preview" data-imagen-id={imagen.id} style={{ '--img-ratio': razonImagen(imagen.formato) } as CSSProperties} aria-label={`Ver imagen: ${imagen.prompt}`} onClick={() => abrirEditor(imagen.id)}>{carga.mostrar(imagen.id) && <img src={url(imagen)} alt="" data-lista={carga.lista(imagen.id) || undefined} decoding="async" onLoad={(evento) => { const vista = evento.currentTarget; void vista.decode().then(() => { if (vista.isConnected) carga.terminar(imagen.id, true) }, () => { if (vista.isConnected) carga.terminar(imagen.id, false) }) }} onError={() => carga.terminar(imagen.id, false)} />}
             {!carga.lista(imagen.id) && <Icono de="imagen" />}
+            <span className="video-forma">{formatoTexto(imagen.formato)}</span>
           </button>
           <div>
-            <p title={imagen.prompt}>{imagen.prompt}</p>
-            <small>{ESTILOS_IMAGEN[imagen.estilo].nombre} · {nombreModelo(imagen.modelo)} · {imagen.formato}</small>
+            <span className="pieza-titulo" title={imagen.prompt}>{imagen.prompt}</span>
+            <span className="pieza-dato">{ESTILOS_IMAGEN[imagen.estilo].nombre} · {nombreModelo(imagen.modelo)} · {imagen.formato}</span>
             <MetadatosImagen imagen={imagen} />
             <div className="imagen-acciones">
               <button type="button" className="boton" onClick={() => abrirEditor(imagen.id)}>Editar</button>
@@ -377,6 +388,9 @@ export function EstudioImagenes({ models, imagenId, abrir }: { models: Model[]; 
       </div>
       {!!estado && estado.imagenes.length > limiteGaleria && <button className="boton imagen-mostrar-mas" type="button" onClick={() => setLimiteGaleria((n) => n + 12)}>Mostrar más imágenes</button>}
     </section>
+    {/* «Mis imágenes» completa: las de las skills dentro de los chats, con sus filtros y su ficha. La del estudio
+        queda arriba, en «Del estudio». */}
+    <MisImagenes cards={cards} sessions={sessions} ocultarVacia titulo="De estilo de imágenes" />
     {porBorrar && <Confirm title="¿Borrar esta imagen?" action="Borrar imagen" danger enfocarCancelar
       onConfirm={() => borrar(porBorrar, true)} onClose={() => setPorBorrar(undefined)}>
       Se eliminará de tu galería.

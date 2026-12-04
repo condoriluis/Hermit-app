@@ -157,16 +157,19 @@
 .quitar:hover { color: var(--bad); border-color: var(--bad); background: var(--bad-soft); }
 .quitar .ico { width: 13px; height: 13px; }
 
-/* Opciones → Dictado (solo el creador): las cifras y las tablas de `DictadoAdmin.tsx`. */
-.dictado-admin h3 { margin: 18px 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.dictado-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 10px; }
-.dictado-cifra { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+/* Opciones → Dictado (solo el creador): las cifras y las tablas de `DictadoAdmin.tsx`. `.panel` no trae padding
+   propio (lo llevan sus `.item`), así que el bloque se lo da aquí. */
+.dictado-admin { display: flex; flex-direction: column; gap: 14px; padding: 14px 16px 18px; }
+.dictado-admin > p { margin: 0; }
+.dictado-admin h3 { margin: 0; font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.dictado-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.dictado-cifra { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
 .dictado-cifra span { font-size: 11px; color: var(--muted); }
 .dictado-cifra strong { font-size: 17px; font-weight: 600; }
 .dictado-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-.dictado-tabla th { padding: 6px 10px 6px 0; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
-.dictado-tabla td { padding: 7px 10px 7px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.dictado-tabla th { padding: 7px 12px 7px 0; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border-bottom: 1px solid var(--line); }
+.dictado-tabla td { padding: 8px 12px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
 .dictado-tabla tr:last-child td { border-bottom: 0; }
 .dictado-tabla td:nth-child(n+2), .dictado-tabla th:nth-child(n+2) { text-align: right; white-space: nowrap; }
-.dictado-tabla td:first-child { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dictado-tabla td:first-child { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ok { color: var(--ok); }

@@ -8,7 +8,7 @@ import { Rechazado, SinEmpezar } from './pagina.ts'
 
 /**
  * Lo que se hace en Google Vids (`docs.google.com/videos`): un video de Omni en el panel «Vídeo de IA» de su editor, con
- * la misma sesión de Google que Flow (el perfil de Edge de cada cuenta). Portado de Sloth, donde se comprobó el
+ * la misma sesión de Google que Flow (el perfil de Edge de cada cuenta). Comprobado el
  * 23 de noviembre de 2026 con una cuenta gratis: un clip vertical de 3 s salió en unos 30 s, en 720×1280 y con audio,
  * con la marca ✦ abajo a la derecha.
  *

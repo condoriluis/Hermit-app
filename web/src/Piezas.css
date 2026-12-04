@@ -10,6 +10,12 @@
 .galeria-head h1 { margin: 0 0 4px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
 .galeria-head p { margin: 0; font-size: 13.5px; }
 .galeria-acciones { display: flex; align-items: center; gap: 10px; }
+/* Una galería incrustada en otra página (las «Mis imágenes» del estudio): sección con su encabezado, sin la página
+   `.galeria` propia — mismo aire que el resto del contenido. */
+.galeria-seccion { display: grid; gap: 14px; align-content: start; padding-top: 22px; border-top: 1px solid var(--line); }
+.galeria-seccion .galeria-head h2 { margin: 0 0 4px; font-size: 20px; font-weight: 650; letter-spacing: -0.01em; }
+.galeria-seccion .galeria-head p { margin: 0; font-size: 12.5px; }
+.galeria-seccion .videos { overflow: visible; }
 .galeria .videos, .galeria .presentaciones { flex: none; overflow: visible; }
 /* Al final de lo dibujado: cuando se acerca a la vista, entra otra tanda. */
 .galeria-fin { width: 100%; height: 1px; }

@@ -147,8 +147,13 @@ export function EditorImagen({ imagen, inicial, url, versiones, models, hayFlow,
   const [division, setDivision] = useState(50)
   const dictado = useDictadoEnCampo(4000)
   const [orquestador, setOrquestador] = useState(imagen.orquestador ?? '')
-  const [modelo, setModelo] = useState(() => imagen.modelo === MODELO_RECORTE || (imagen.modelo === IMAGEN_CHATGPT ? !hayChatGPT : !hayFlow)
-    ? hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0] : imagen.modelo)
+  const [modelo, setModelo] = useState(() => {
+    // La imagen subida (`MODELO_SUBIDA`) no tiene modelo propio: se edita con el primero disponible.
+    const propio = imagen.modelo === IMAGEN_CHATGPT || MODELOS_IMAGEN.includes(imagen.modelo) ? imagen.modelo : undefined
+    const base = propio ?? (hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0])
+    const usable = base === IMAGEN_CHATGPT ? hayChatGPT : hayFlow
+    return imagen.modelo === MODELO_RECORTE || !usable ? (hayChatGPT ? IMAGEN_CHATGPT : MODELOS_IMAGEN[0]) : base
+  })
   const [enviando, setEnviando] = useState('')
   const [error, setError] = useState('')
   const arrastre = useRef<{ x: number; y: number; izquierda: number; arriba: number }>(undefined)

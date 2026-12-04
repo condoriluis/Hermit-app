@@ -478,19 +478,9 @@ export function App() {
         </button>
         <button className={`new-chat${view.kind === 'imagenes' ? ' active' : ''}`} onClick={() => go({ kind: 'imagenes' })} title={plegada ? 'Imágenes' : undefined}>
           <span className="new-chat-icon">
-            <Icono de="imagen" />
+            <Icono de="estrella" />
           </span>{' '}
           Imágenes
-        </button>
-        <button
-          className={`new-chat${view.kind === 'galeria' && view.tipo === 'imagen' ? ' active' : ''}`}
-          onClick={() => go({ kind: 'galeria', tipo: 'imagen' })}
-          title={plegada ? 'Mis imágenes' : undefined}
-        >
-          <span className="new-chat-icon">
-            <Icono de="imagen" />
-          </span>{' '}
-          Mis imágenes
         </button>
         {(!VENTA || creador) && (
           <button
@@ -653,7 +643,7 @@ export function App() {
           </ConNavegadorRedes>
         )}
         {view.kind === 'galeria' && view.tipo === 'imagen' && <MisImagenes cards={cards} sessions={sessions} />}
-        {view.kind === 'imagenes' && <EstudioImagenes models={models} imagenId={view.imagenId} abrir={(imagenId) => go({ kind: 'imagenes', imagenId })} />}
+        {view.kind === 'imagenes' && <EstudioImagenes models={models} imagenId={view.imagenId} abrir={(imagenId) => go({ kind: 'imagenes', imagenId })} cards={cards} sessions={sessions} />}
         {(!VENTA || creador) && view.kind === 'galeria' && view.tipo === 'articulo' && <MisArticulos cards={cards} sessions={sessions} />}
         {view.kind === 'galeria' && view.tipo === 'presentacion' && <MisPresentaciones cards={cards} sessions={sessions} />}
         {newCard && draftId && (

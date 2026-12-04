@@ -29,8 +29,6 @@ dist
 # Un repo aparte que comparta esta carpeta, para respaldar lo de arriba.
 /.privado.git/
 
-# El notario Sloth↔Hermit: por ahora solo local, no se sube al repo (decisión del usuario, 2026-11-08).
-/docs/agents/sloth-y-hermit.md
 # La activación manual de apoyos por QR: solo local (tiene el comando y la llave implícita), no va al repo público.
 /docs/agents/apoyo-qr.md
 

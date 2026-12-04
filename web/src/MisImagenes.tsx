@@ -16,7 +16,7 @@ type Forma = 'todas' | 'vertical' | 'horizontal'
 const orientacion = (w: number, h: number): 'vertical' | 'horizontal' | 'cuadrada' => (h > w * 1.02 ? 'vertical' : w > h * 1.02 ? 'horizontal' : 'cuadrada')
 const escribiendo = (e: Event) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea, select, [contenteditable="true"]')
 
-export function MisImagenes({ cards, sessions }: { cards: Card[]; sessions: SessionMeta[] }) {
+export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'Mis imágenes' }: { cards: Card[]; sessions: SessionMeta[]; ocultarVacia?: boolean; titulo?: string }) {
   const { datos, error } = usePiezas(cards, sessions)
   // La ruta de la que está en la ficha: si la galería se recarga y ya no está, la ficha se cierra sola.
   const [viendo, setViendo] = useState<string | null>(null)
@@ -39,31 +39,29 @@ export function MisImagenes({ cards, sessions }: { cards: Card[]; sessions: Sess
     const j = (indice + paso + enForma.length) % enForma.length
     if (enForma[j]) setViendo(enForma[j].ruta)
   }
+  // Incrustada en el estudio (`ocultarVacia`): sin imágenes ni error, no ocupa sitio; con error sí se ve.
+  if (ocultarVacia && !error && (!datos || imagenes.length === 0)) return null
 
-  return (
-    <Galeria
-      titulo="Mis imágenes"
-      cuenta={datos ? `${imagenes.length === 1 ? '1 imagen' : `${imagenes.length} imágenes`}, de la más nueva a la más vieja.` : !error && 'Buscando las imágenes terminadas…'}
-      acciones={
-        imagenes.length > 0 && (
-          <div className="mis-formas" role="group" aria-label="Forma de la imagen">
-            <button className={`todas${forma === 'todas' ? ' on' : ''}`} aria-pressed={forma === 'todas'} title="Todas las formas" onClick={() => setForma('todas')}>
-              Todas
-            </button>
-            {(
-              [
-                ['vertical', 'Verticales', 'vertical', 'De pie, como un TikTok'],
-                ['horizontal', 'Horizontales', 'horizontal', 'Apaisadas, como YouTube']
-              ] as const
-            ).map(([f, nombre, icono, donde]) => (
-              <button key={f} className={forma === f ? 'on' : ''} aria-pressed={forma === f} title={`${nombre} · ${donde}`} onClick={() => setForma(f)}>
-                <Icono de={icono} />
-              </button>
-            ))}
-          </div>
-        )
-      }
-    >
+  const cuenta = datos ? `${imagenes.length === 1 ? '1 imagen' : `${imagenes.length} imágenes`}, de la más nueva a la más vieja.` : !error && 'Buscando las imágenes terminadas…'
+  const acciones = imagenes.length > 0 && (
+    <div className="mis-formas" role="group" aria-label="Forma de la imagen">
+      <button className={`todas${forma === 'todas' ? ' on' : ''}`} aria-pressed={forma === 'todas'} title="Todas las formas" onClick={() => setForma('todas')}>
+        Todas
+      </button>
+      {(
+        [
+          ['vertical', 'Verticales', 'vertical', 'De pie, como un TikTok'],
+          ['horizontal', 'Horizontales', 'horizontal', 'Apaisadas, como YouTube']
+        ] as const
+      ).map(([f, nombre, icono, donde]) => (
+        <button key={f} className={forma === f ? 'on' : ''} aria-pressed={forma === f} title={`${nombre} · ${donde}`} onClick={() => setForma(f)}>
+          <Icono de={icono} />
+        </button>
+      ))}
+    </div>
+  )
+  const contenido = (
+    <>
       {error && <p className="bad small">{error}</p>}
       {!datos ? null : enForma.length ? (
         <Rejilla key={forma} items={enForma}>
@@ -82,6 +80,26 @@ export function MisImagenes({ cards, sessions }: { cards: Card[]; sessions: Sess
       )}
       {/* Sin `key`: la ficha no se desmonta al pasar de una imagen a otra (como la de un modelo 3D); solo cambia la foto y los datos. */}
       {actual && <FotoDialogo imagen={actual} total={enForma.length} cards={cards} onCerrar={() => setViendo(null)} onPaso={pasar} />}
+    </>
+  )
+  // Incrustada en el estudio (`ocultarVacia`): es una sección más de la página, sin su propia página `.galeria` —
+  // el encabezado baja a h2 y la retícula usa el mismo aire que las tarjetas del estudio.
+  if (ocultarVacia)
+    return (
+      <section className="galeria-seccion">
+        <header className="galeria-head">
+          <div>
+            <h2>{titulo}</h2>
+            <p className="muted">{cuenta}</p>
+          </div>
+          {acciones && <div className="galeria-acciones">{acciones}</div>}
+        </header>
+        {contenido}
+      </section>
+    )
+  return (
+    <Galeria titulo={titulo} cuenta={cuenta} acciones={acciones}>
+      {contenido}
     </Galeria>
   )
 }

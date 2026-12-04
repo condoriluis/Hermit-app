@@ -1,1 +1,1 @@
-Hermit 0.7.2: la app abre más rápido —las cuentas de los agentes se leen una sola vez y se comparten por toda la interfaz, las muestras del estante aparecen sin espera y Flow deja de preguntar con la ventana oculta— sin cambiar nada de cómo trabajas
+Hermit 0.7.3: proyectos para agrupar tus hilos, un estudio de imágenes que crea y edita por zonas sin abrir chat, y dictado por micrófono con tope diario — todo lo de antes sigue igual

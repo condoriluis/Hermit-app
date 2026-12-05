@@ -4,8 +4,8 @@ Lo que comparten los estilos de vídeo: el lote, los errores ya vistos y los scr
 `SKILL.md` ni card): la leen y la usan las skills de cada estilo, que se quedan solo con lo suyo.
 
 - **La usan:** `reel-collage` y `video-explicativo` (sus scripts, `LOTE.md` y este archivo; `video-explicativo`, también
-  las huellas), `video-documental` (el motor, `hermit.py`, `chrome.mjs`, el render, masterizar y comprobar), las novelas de clips de
-  Veo —`frutinovela`, `animalnovela`, `devnovela` y `minidrama`— (`NOVELA.md`, `FLOW.md`, `hermit.py`, `sonido.py`, `unir.py`,
+  las huellas), `video-documental` (el motor, `hermit.py`, `chrome.mjs`, el render, masterizar y comprobar), los estilos de clips de
+  Flow —`frutinovela` y los que lleven `clips: true`— (`NOVELA.md`, `FLOW.md`, `hermit.py`, `sonido.py`, `unir.py`,
   la hoja, masterizar, comprobar y la portada), `video-motivacional`, `video-crimen`, `video-top` y `publicidad`
   (`subtitulos.py` y el motor declarativo), los estilos que hace
   cada quien con `crear-estilo` y los procesos de Python de Hermit (`hermit.py`).

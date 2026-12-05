@@ -179,7 +179,7 @@ export function NewSession(props: {
   const conVideo = card.produce === 'video'
   const conFormato = conVideo || card.produce === 'imagen' || card.produce === 'presentacion'
   const conImagenes = !!card.produce
-  // Solo las cards con `clips` (las novelas y minidrama, que se arman con clips de Flow) reparten la duración en
+  // Solo las cards con `clips` (las que se arman con clips de Flow) reparten la duración en
   // clips de 8 s; las demás la toman como la duración total del video (`video-base/DURACION.md`).
   const conClips = !!card.clips
   // Cuánto dura el video. Sin elegir, la que pida el mensaje; la skill reparte los clips de 8 s para llegar

@@ -1,6 +1,6 @@
-# La novela de clips: el proceso común
+# El video de clips: el proceso común
 
-Las cuatro novelas —`frutinovela`, `animalnovela`, `devnovela` y `minidrama`— se hacen igual: historia, guion en
+Los estilos que se arman con clips de Flow —la `frutinovela` y cualquier otro con `clips: true`— se hacen igual: historia, guion en
 tabla, personajes y lugares con Nano Banana, el primer cuadro de cada escena, los clips de 8 s con Veo en Google
 Flow y `unir.py`, que los une, los compara con el guion y los subtitula. Lo que cambia de un estilo a otro es el
 reparto y el mundo: eso va en la `SKILL.md` de cada uno. El proceso es este.
@@ -35,7 +35,7 @@ segundo ya es el conflicto, sin presentación, y el último clip deja la pregunt
 
 ## Elenco
 
-Los personajes viven en `personajes/`, en la carpeta donde arrancas (la de todas las novelas del estilo). Así se
+Los personajes viven en `personajes/`, en la carpeta donde arrancas (la de todos los videos del estilo). Así se
 usan otra vez en la parte 2 sin rehacerlos. Cada uno lleva su hoja `personajes/<nombre>.jpg` y su renglón en
 `personajes/ELENCO.md`: qué representa, **cómo es exactamente** (la regla de cada estilo), su voz (la ficha
 literal en inglés de [`FLOW.md`](FLOW.md), «La voz de cada personaje») y en qué capítulos sale. Antes de inventar
@@ -167,9 +167,4 @@ referencias.
 
 ## Lo que cambia por estilo
 
-| | `frutinovela` | `animalnovela` | `devnovela` | `minidrama` |
-|---|---|---|---|---|
-| El personaje es | una fruta con cuerpo humano | cabeza de su especie, cuerpo humano | su logo como cabeza | una persona realista |
-| Escenas | 8 a 14 (64–112 s) | 8 a 12 (64–96 s) | 8 a 12 (64–96 s) | la fórmula de su `SKILL.md` |
-| El mundo | Pixar 3D | Pixar 3D | Pixar 3D | fotorrealista de k-drama |
-| Cierre del clip | `static camera, no music, no subtitles, no text on screen` | ídem + `no realistic animals` | ídem + `no extra logos, no realistic animals` | el de su `SKILL.md` |
+El reparto, el mundo, las escenas y el cierre de cada clip los define la `SKILL.md` de cada estilo de clips.

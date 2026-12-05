@@ -1,5 +1,5 @@
 """
-Une los clips de una novela (frutinovela, animalnovela, devnovela, minidrama — el proceso común está en NOVELA.md)
+Une los clips de un video de Flow (frutinovela y los estilos con `clips: true` — el proceso común está en NOVELA.md)
 en el video final. Se corre desde la raíz del proyecto (o con `--en <carpeta>`, la ruta de `Carpeta:`):
 
     python <base>/scripts/unir.py <nombre> --estilo <estilo> [--en <carpeta>] [--formato vertical|horizontal]
@@ -157,7 +157,7 @@ def main() -> None:
     if not args:
         sys.exit(__doc__)
     if "--estilo" not in sys.argv[:-1]:
-        sys.exit("Falta --estilo <nombre>: lo pone la skill que lo llama (frutinovela, animalnovela, devnovela, minidrama).")
+        sys.exit("Falta --estilo <nombre>: lo pone la skill que lo llama.")
     estilo = sys.argv[sys.argv.index("--estilo") + 1]
     nombre = args[0]
     formato = sys.argv[sys.argv.index("--formato") + 1] if "--formato" in sys.argv else "vertical"

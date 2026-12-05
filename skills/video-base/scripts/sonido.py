@@ -1,6 +1,6 @@
 """
 La limpieza del audio de cada clip de Veo, para los estilos que unen clips con voces generadas (frutinovela,
-animalnovela, devnovela y minidrama). Veo deja, por debajo de la voz, un colchón de ambiente continuo que al masterizar
+frutinovela y los demás estilos de clips). Veo deja, por debajo de la voz, un colchón de ambiente continuo que al masterizar
 a −14 LUFS sube con ella y se oye como un murmullo; aquí se baja antes de unir, clip por clip, para que el máster no lo
 realce.
 

@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import type { Browser, Locator, Page } from 'playwright-core'
 import { paginaNueva } from '../chromium.ts'
-import { AVISO_FRENADA, creditosDe, esFalloDeNavegador, FORMATOS_IMAGEN, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, saldoDeRpc } from '../../shared/flow.ts'
+import { AVISO_FRENADA, creditosDe, esFalloDeNavegador, FORMATOS_VIDEO, gastoDeRechazo, PALABRA_CREDITOS, type Saldo, saldoDe, saldoDeRpc } from '../../shared/flow.ts'
 
 /**
  * Lo que se hace en la página de Google Flow. Se usan los iconos (el nombre de cada `mat-icon`), no los textos: Flow sale
@@ -341,9 +341,22 @@ async function elegir(page: Page, p: PedidoFlow): Promise<number> {
   await radio(p.tipo === 'video' ? 'videocam' : 'image').click({ timeout: 10_000 })
   // Fotogramas o Ingredientes: sin elegirlo, queda el de la última vez.
   if (p.tipo === 'video') await radio(p.cuadros?.length ? 'crop_free' : 'chrome_extension').click({ timeout: 10_000 })
-  await radio((p.tipo === 'video' ? FORMATOS_VIDEO : FORMATOS_IMAGEN)[p.formato]).click({ timeout: 10_000 })
+  if (p.tipo === 'video') {
+    // En video la proporción sigue siendo un radio con icono crop_*.
+    await radio(FORMATOS_VIDEO[p.formato]).click({ timeout: 10_000 })
+  } else {
+    // En imagen (5 de diciembre de 2026) la proporción dejó de ser un radio: es un desplegable
+    // («Relación de aspecto: 9:16») con opciones «9:16\nHistorias», «1:1\nPerfil»…
+    await page.locator('button[aria-label*="aspect" i], button[aria-label*="Relación" i]').first().click({ timeout: 10_000 })
+    await page
+      .getByRole('menuitemradio')
+      .filter({ hasText: new RegExp(`^${p.formato.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
+      .first()
+      .click({ timeout: 10_000 })
+  }
   await page.getByRole('radio', { name: 'x1', exact: true }).click({ timeout: 10_000 })
-  await page.locator('button:has(mat-icon:text-is("arrow_drop_down"))').first().click({ timeout: 10_000 })
+  // El de modelo ya no es el primer arrow_drop_down (el de la proporción va antes): se busca por su nombre.
+  await page.locator('button[aria-label*="model" i], button[aria-label*="familia" i]').first().click({ timeout: 10_000 })
   await elegirModelo(page, p.modelo)
   // Omni enseña además la resolución (sin elegirla, 360p) y la duración, una barra de 3 a 10 s: se eligen siempre, y 8 s
   // como Veo.

@@ -1,0 +1,7 @@
+{
+  "titulo": "El dato que nadie esperaba",
+  "fondo": "neon",
+  "momentos": [
+    { "palabra": "hola", "fondo": "neon", "accion": "habla", "lado": "izquierda" }
+  ]
+}

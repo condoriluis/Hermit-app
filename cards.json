@@ -629,6 +629,56 @@
     "muestra": "estilos/video-crimen.webp"
   },
   {
+    "id": "video-stickman",
+    "title": "Stickman",
+    "description": "Un dato curioso o «por qué» narrado con un personaje stickman 2D sobre fondos con profundidad: el formato de animación de datos que se hizo viral en TikTok y Shorts. Historia verificada, voz en off, música y subtítulos karaoke. Todo por código: no gasta créditos de Flow.",
+    "skill": "video-stickman",
+    "produce": "video",
+    "icon": "pregunta",
+    "voz": {
+      "propia": "Voz generada automáticamente"
+    },
+    "musica": true,
+    "lote": {
+      "prefijo": "stickman-"
+    },
+    "etapas": [
+      {
+        "nombre": "Tema",
+        "listo": "fuentes/tema.md",
+        "fase": "idea"
+      },
+      {
+        "nombre": "Guion",
+        "listo": "guion.md",
+        "copiar": true,
+        "fase": "guion"
+      },
+      {
+        "nombre": "Voz",
+        "listo": "{fuentes/voz/*.wav,voz.wav,public/voz.wav}",
+        "muestra": "{fuentes/voz/*.wav,voz.wav,public/voz.wav}",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Momentos",
+        "listo": "momentos.json",
+        "fase": "video"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/video.mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portada",
+        "listo": "{portada.png,portada/*.png}",
+        "fase": "entrega"
+      }
+    ],
+    "muestra": "estilos/video-stickman.webp"
+  },
+  {
     "id": "video-clips",
     "title": "Clips",
     "soloCreador": true,

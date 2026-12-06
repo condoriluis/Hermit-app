@@ -1,6 +1,6 @@
 # El motor: un video desde `momentos.json`
 
-Los estilos que lo siguen (el explicativo, el documental y El Diff) se hacen igual: el agente escribe **qué se ve en cada
+Los estilos que lo siguen (el explicativo, el documental, El Diff y Stickman) se hacen igual: el agente escribe **qué se ve en cada
 palabra** y un comando hace todo lo demás de fondo. Así un video tarda minutos y no se programa: el del explicativo
 pasó de 16 min y $2,70 a 3,7 min y $0,49 (`docs/plan-videos-rapidos.md`). Un estilo nuevo, o uno que se rehace, nace con
 este contrato; lo que cambia de un estilo a otro es su director y su material, no cómo se pide.
@@ -34,12 +34,12 @@ movimiento) y `pares` (el antes y el después lado a lado).
 
 ## Lo de cada estilo
 
-| | Explicativo | Documental | El Diff |
-|---|---|---|---|
-| De qué parte | un tema: escribe `guion.md` | tu grabación: `nuevo.py` la transcribe | un tema o un video: escribe `guion.md` y los datos con su cita |
-| Qué pone un momento | `cosa` 3D, `tarjeta`, `pose`, `camara` | `ve` (material real), `forma`, `entra`, `grande` | `fuente` y `cita`, `clip`, `meme`, `diagrama`, `titular`; encima, `rotulo`, `logo`, `sello`, `ovalo` |
-| De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos | internet: `buscar.py` y las URL, que baja `material.py` | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` |
-| Su director | `plantilla/src/director` (React) | `components/director.py` (los dispositivos medidos) | `scripts/director.py`, que escribe `guion.json` para la plantilla |
+| | Explicativo | Documental | El Diff | Stickman |
+|---|---|---|---|---|
+| De qué parte | un tema: escribe `guion.md` | tu grabación: `nuevo.py` la transcribe | un tema o un video: escribe `guion.md` y los datos con su cita | un dato: escribe `guion.md` y `momentos.json` |
+| Qué pone un momento | `cosa` 3D, `tarjeta`, `pose`, `camara` | `ve` (material real), `forma`, `entra`, `grande` | `fuente` y `cita`, `clip`, `meme`, `diagrama`, `titular`; encima, `rotulo`, `logo`, `sello`, `ovalo` | `fondo`, `accion` y `lado` del stickman |
+| De dónde sale lo que se ve | la biblioteca de modelos 3D y fotos | internet: `buscar.py` y las URL, que baja `material.py` | la página de cada cita (`capturar.mjs`), logos, memes y recortes, que baja `hacer.py` | la plantilla: el personaje y los fondos son código, nada se genera |
+| Su director | `plantilla/src/director` (React) | `components/director.py` (los dispositivos medidos) | `scripts/director.py`, que escribe `guion.json` para la plantilla | `src/director.ts` (React) |
 
 Política sigue el mismo contrato con `montaje.json` en vez de `momentos.json`: cada escena es una imagen con la
 `palabra` del guion donde entra y su `titular` opcional, y su `hacer.py` es también el director (paneo Ken Burns

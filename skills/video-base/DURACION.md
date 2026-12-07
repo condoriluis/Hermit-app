@@ -18,7 +18,7 @@ cuántos clips son y cuánto cuestan antes de pedirlos.
 La duración es la del video terminado; nunca se generan clips de Flow para llegar a ella. Cada estilo la aterriza a su
 manera:
 
-- **Con voz narrada** (`video-crimen`, `video-politica`, `video-top`, `video-reddit`, `video-motivacional`,
+- **Con voz narrada** (`video-crimen`, `video-politica`, `video-top`, `video-reddit`,
   `reel-collage`, `video-documental`): la voz manda. El guion se escribe para que leído dure lo pedido (~3 palabras por
   segundo) y el montaje ajusta con el audio real: si la voz sale más corta o más larga, se acomoda el ritmo de las escenas,
   no se estira ni se rellena con material ajeno.

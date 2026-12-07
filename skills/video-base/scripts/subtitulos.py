@@ -15,7 +15,7 @@ audio de la salida. `--hasta` los corta en ese segundo: para cuando el final es 
 caería encima de sus textos.
 
 Los estilos (cada uno con su tipografía de `../assets/fonts`, quemada con `fontsdir`, no con la del sistema):
-- `minimal` (motivacional): Bebas Neue, blanco puro, palabra activa en blanco cálido apenas más cálido.
+- `minimal`: Bebas Neue, blanco puro, palabra activa en blanco cálido apenas más cálido.
 - `crimen`: Courier Prime, blanco con contorno marcado y palabra activa en ámbar, como las fechas y sellos de un expediente.
 - `top`: Anton, blanco grande, palabra activa en amarillo puro. El golpe de cuenta regresiva.
 - `archivo`: Archivo Black, blanco condensado, palabra activa en rojo. El titular de cartel.

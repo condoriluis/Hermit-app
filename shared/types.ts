@@ -101,6 +101,9 @@ export interface VideoHecho {
   /** La portada del episodio (`portada.png`/`.jpg`), si la tiene: la miniatura de YouTube en horizontal, el primer
    *  cuadro en vertical. La tarjeta la usa de poster antes que el primer cuadro del video. */
   portada?: string
+  /** Un clic lo reproduce en grande, aunque tenga hilo: los videos de una imagen (`<nombre>-video.mp4`) no los armó
+   *  el hilo de su carpeta —el de la imagen—, así que abrirlo no enseñaría este video. */
+  preview?: boolean
 }
 
 /**

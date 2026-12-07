@@ -431,7 +431,9 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
           sessionId: hilo?.id,
           cardId: card.id,
           vertical: esVertical(file, a.t),
-          portada: imagen ?? undefined
+          portada: imagen ?? undefined,
+          // Su hilo es el de la imagen, no el de un video: un clic lo enseña en grande.
+          preview: true
         })
       }
     }

@@ -168,8 +168,8 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
 
 /**
  * Un video terminado, en la galería de su estilo y en «Mis videos», con su forma (vertical u horizontal) dibujada y
- * escrita encima: se reproduce al pasar por encima, y un clic abre su hilo con él en el monitor o, si no tiene (es de una
- * carpeta de fuera), lo enseña en grande (`onVer`).
+ * escrita encima: se reproduce al pasar por encima, y un clic abre su hilo con él en el monitor o lo enseña en grande
+ * (`onVer`) si no tiene —es de una carpeta de fuera— o si es el video de una imagen (`preview`).
  * Con `estilo`, su icono va delante del título. `insignia`: sus marcas de redes. Su ✕, tras confirmar, lo manda a la
  * Papelera.
  */
@@ -200,8 +200,9 @@ export function VideoDe({ video, onVer, insignia, estilo }: { video: VideoHecho;
           que ya está programado o subido en tus redes sigue igual.
         </Confirm>
       )}
-      {/* El hilo se abre con este video en el monitor: un hilo puede tener varios (el episodio en las dos formas, los cortes). */}
-      <button className={`video-tile${video.vertical === false ? ' ancha' : ''}`} title={sessionId ? 'Abrir su hilo' : 'Verlo'} onClick={() => (sessionId ? void (location.hash = `/s/${sessionId}/${encodeURIComponent(video.archivo)}`) : onVer())}>
+      {/* El hilo se abre con este video en el monitor: un hilo puede tener varios (el episodio en las dos formas, los cortes).
+          Los de una imagen (`preview`) no: su hilo es el de la imagen, así que un clic lo reproduce en grande. */}
+      <button className={`video-tile${video.vertical === false ? ' ancha' : ''}`} title={sessionId && !video.preview ? 'Abrir su hilo' : 'Verlo'} onClick={() => (sessionId && !video.preview ? void (location.hash = `/s/${sessionId}/${encodeURIComponent(video.archivo)}`) : onVer())}>
         <span className={`video-marco${video.vertical === undefined ? '' : video.vertical ? ' vertical' : ' horizontal'}`}>
           {/* La portada del episodio (en horizontal, la miniatura de YouTube) tapa el video hasta que pasas el ratón;
               sin ella, su primer cuadro en pequeño (`&cuadro`). Solo entonces se baja el video. */}

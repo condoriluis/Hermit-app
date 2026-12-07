@@ -62,10 +62,13 @@ export const tiktok: ModuloRed = {
       }
       await subir(page, p.ruta)
       paso = 'Al escribir el texto'
+      await cerrarAvisos(page)
       await escribir(page, p.texto, p.tags)
       paso = 'Al poner la hora'
+      await cerrarAvisos(page)
       await ponerHora(page, p.cuando)
       paso = 'Al confirmar'
+      await cerrarAvisos(page)
       await confirmar(page, p.texto, p.cuando)
     } catch (e) {
       if (e instanceof SinSesion) throw e
@@ -102,7 +105,28 @@ async function escribir(page: Page, texto: string, tags: string[]) {
   throw new Error('El texto no quedó como debía en TikTok.')
 }
 
+/**
+ * Los avisos de TikTok Studio que tapan la página tras subir («¿Quieres activar las revisiones automáticas de
+ * contenido?», «Se han añadido nuevas funciones de edición»): se cierran sin aceptar nada —«Ahora no», «Entendido» o
+ * Escape—, nunca «Activar», que cambiaría los ajustes de la cuenta. Sin esto, el clic en el texto espera detrás del
+ * diálogo hasta agotarse (pasó el 7 de diciembre de 2026, con los dos videos siguientes al primero).
+ */
+async function cerrarAvisos(page: Page) {
+  for (let i = 0; i < 3; i++) {
+    const abierto =
+      (await page.getByText('revisiones automáticas de contenido').isVisible().catch(() => false)) ||
+      (await page.getByText('nuevas funciones de edición').isVisible().catch(() => false))
+    if (!abierto) return
+    // El diálogo va encima y al final del DOM: el último botón que coincida es el suyo, no uno de la página.
+    const cerrar = page.getByRole('button', { name: /ahora no|entendido|entiendo|cerrar/i }).last()
+    if (await cerrar.isVisible().catch(() => false)) await cerrar.click({ timeout: 5000 }).catch(() => {})
+    else await page.keyboard.press('Escape')
+    await page.waitForTimeout(600)
+  }
+}
+
 async function escribirUnaVez(page: Page, texto: string, tags: string[]) {
+  await cerrarAvisos(page)
   const editor = page.locator('[data-e2e=caption_container] [contenteditable=true]')
   await editor.click()
   await page.keyboard.press('Control+A')

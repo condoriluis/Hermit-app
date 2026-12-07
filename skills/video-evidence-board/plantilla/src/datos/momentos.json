@@ -1,0 +1,57 @@
+{
+  "mapa": {
+    "semilla": 7,
+    "puntos": [
+      { "id": "hx", "nombre": "HENDERSON", "pos": [1900, 1500], "tipo": "ciudad" },
+      { "id": "ty", "nombre": "PRESCOTT", "pos": [2500, 1250], "tipo": "ciudad" },
+      { "id": "ph", "nombre": "PHOENIX", "pos": [3100, 1450], "tipo": "ciudad" }
+    ]
+  },
+  "items": [
+    {
+      "id": "p_orbs",
+      "tipo": "foto",
+      "pos": [1400, 2100],
+      "rot": -3,
+      "etiqueta": "SIERRA ESTRELLA · 10:00 PM",
+      "ex": 1
+    },
+    {
+      "id": "m_usaf",
+      "tipo": "memo",
+      "pos": [3300, 2300],
+      "rot": 1.5,
+      "cabecera": "USAF / LUKE AFB — CASE MEMO",
+      "sub": "OPERATION SNOWBIRD (MAR 1997)",
+      "lineas": [
+        "> 10:00 PM ORBS:",
+        "  LUU-2B/B ILLUMINATION FLARES",
+        "  BARRY GOLDWATER RANGE",
+        "> 8:30 PM SILENT V-CRAFT:",
+        "  UNEXPLAINED BY FLARE DROP"
+      ],
+      "ex": 2
+    }
+  ],
+  "momentos": [
+    { "tipo": "ano", "en": 0, "pequeno": "13 MARCH", "de": "1993", "a": "1997", "dura": 4 },
+    { "tipo": "camara", "en": 4, "hacia": "hx", "zoom": 2.4, "movimiento": "acercamiento" },
+    { "tipo": "pin", "item": "hx", "en": 4.5, "etiqueta": "HENDERSON, NV · 7:55 PM" },
+    { "tipo": "cuerda", "de": "hx", "a": "ty", "en": 5, "punteada": true },
+    { "tipo": "pin", "item": "ty", "en": 6.5, "etiqueta": "PRESCOTT, AZ · 9:20 PM" },
+    { "tipo": "cuerda", "de": "ty", "a": "ph", "en": 7, "punteada": true },
+    { "tipo": "pin", "item": "ph", "en": 8, "etiqueta": "PHOENIX, AZ · 10:05 PM" },
+    { "tipo": "vineta", "en": 14, "escena": { "tipo": "mapa", "puntos": [{ "x": 30, "y": 60, "nombre": "HENDERSON" }, { "x": 55, "y": 45, "nombre": "PRESCOTT" }, { "x": 80, "y": 62, "nombre": "PHOENIX" }], "ruta": [[30, 60], [55, 45], [80, 62]], "etiqueta": "SILENT V-CRAFT", "dura": 8 } },
+    { "tipo": "foto", "item": "p_orbs", "en": 24 },
+    { "tipo": "camara", "en": 24.5, "hacia": "p_orbs", "zoom": 2.0, "movimiento": "planeo" },
+    { "tipo": "intertitulo", "en": 34, "titulo": "Two hours later.", "sub": "10:00 PM — SIERRA ESTRELLA", "cuerpo": "A second wave lights up the sky.", "dura": 4 },
+    { "tipo": "camara", "en": 40, "hacia": "m_usaf", "zoom": 2.6, "movimiento": "latigo" },
+    { "tipo": "memo", "item": "m_usaf", "en": 41 },
+    { "tipo": "subrayado", "item": "m_usaf", "linea": 1, "en": 45, "palabra": "flares" },
+    { "tipo": "circulo", "item": "m_usaf", "linea": 4, "en": 47, "palabra": "unexplained" },
+    { "tipo": "sello", "item": "m_usaf", "texto": "CONTESTED", "en": 49 },
+    { "tipo": "red", "en": 55 },
+    { "tipo": "tesis", "en": 58, "tachar": "MILITARY FLARES.", "linea": "STILL UNSOLVED", "dura": 5 },
+    { "tipo": "titulo", "en": 63, "titulo": "THE PHOENIX LIGHTS", "sub": "MARCH 13, 1997 · ARIZONA", "dura": 6 }
+  ]
+}

@@ -105,6 +105,60 @@
     "muestra": "estilos/video-stickman-3d.webp"
   },
   {
+    "id": "video-evidence-board",
+    "title": "Tablero de evidencias",
+    "description": "Un mini-documental horizontal estilo Netflix true-crime para YouTube: el caso en un tablero con mapa, fotos pineadas, memos, hilo rojo y sellos de goma, con una cámara que vuela entre las piezas al ritmo de la voz. Años que ruedan, intertítulos, vineta sepia, tesis y título con glitch.",
+    "skill": "video-evidence-board",
+    "produce": "video",
+    "musica": true,
+    "icon": "tablero",
+    "etapas": [
+      {
+        "nombre": "Guion",
+        "listo": "guion.md",
+        "copiar": true,
+        "fase": "guion"
+      },
+      {
+        "nombre": "Momentos",
+        "listo": "momentos.json",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Material",
+        "listo": "public/fotos/*",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Tu voz",
+        "listo": "fuentes/voz/original.wav",
+        "espera": "Graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Voz lista",
+        "listo": "fuentes/voz/rapida.wav",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Revisión",
+        "listo": "revision/hoja.png",
+        "fase": "video"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/!(render*|borrador*|_*).mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portada",
+        "listo": "{portada.png,portada/*.png}",
+        "fase": "entrega"
+      }
+    ],
+    "muestra": "estilos/video-evidence-board.webp"
+  },
+  {
     "id": "video-el-diff",
     "title": "El Diff",
     "description": "Tu noticiero para TikTok o YouTube, con tu nombre, tu sello y tu despedida: le das un enlace o un tema, te escribe el guion, grabas tu voz y arma el episodio, o un short.",

@@ -60,10 +60,21 @@ export const tiktok: ModuloRed = {
         const cuando = fila && horaDe(fila)
         if (cuando) return { cuando }
       }
-      await subir(page, p.ruta)
-      paso = 'Al escribir el texto'
-      await cerrarAvisos(page)
-      await escribir(page, p.texto, p.tags)
+      // Si TikTok Studio falla al abrir el editor («Hubo un problema · Inténtalo de nuevo», visto el 7 de diciembre de
+      // 2026), se recarga su página de subida y se intenta una vez más: es un error suyo, no del video.
+      for (let intento = 0; ; intento++) {
+        try {
+          paso = 'Al subir el video'
+          await subir(page, p.ruta)
+          paso = 'Al escribir el texto'
+          await cerrarAvisos(page)
+          await escribir(page, p.texto, p.tags)
+          break
+        } catch (e) {
+          const caida = await page.getByText('Hubo un problema').isVisible().catch(() => false)
+          if (intento || !caida) throw e
+        }
+      }
       paso = 'Al poner la hora'
       await cerrarAvisos(page)
       await ponerHora(page, p.cuando)

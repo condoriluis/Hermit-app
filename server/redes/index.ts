@@ -1037,7 +1037,8 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       // Los destinos de cada video: los que marcó, o todos los conectados si no dijo.
       const destinosDe = (b: Borrador) => (b.destinos?.length ? b.destinos.map((k) => destinoDe(k)).filter((d): d is Destino => !!d) : todos)
       for (const d of todos) {
-        const suyos = buenos.filter((b) => destinosDe(b).includes(d))
+        // Por llave, no por objeto: `destinosDe` arma destinos nuevos en cada llamada y `includes` nunca los igualaría.
+        const suyos = buenos.filter((b) => destinosDe(b).some((x) => clave(x) === clave(d)))
         // Solo lo que no está en ese destino, o falló: lo que descartaste no vuelve.
         const faltan = suyos.filter((b) => {
           const previa = publicacion(d, b.ruta)

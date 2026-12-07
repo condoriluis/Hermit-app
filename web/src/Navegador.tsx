@@ -35,6 +35,14 @@ interface Pestanas {
 const estados = new Map<string, EstadoNavegador>()
 /** Los hilos con el panel abierto: se recuerdan al recargar. */
 const abiertos = new Set<string>(leerLista())
+/** El de las redes y el de cada cuenta de TikTok (`redes:<cuenta>`): páginas de una sola, sin pestañas. */
+const esHiloRedes = (hilo: string) => hilo === NAVEGADOR_REDES || hilo.startsWith(`${NAVEGADOR_REDES}:`)
+/** El hilo de redes que se mira ahora: el de la cuenta que sube o la que estás conectando. */
+let hiloRedes: string | null = [...abiertos].find((h) => esHiloRedes(h)) ?? null
+const oyentesRedes = new Set<() => void>()
+const avisarRedes = () => oyentesRedes.forEach((o) => o())
+/** El hilo de redes activo, para `ConNavegadorRedes`: el de la cuenta que sube o la que estás conectando. */
+export const useHiloRedes = () => useSyncExternalStore((o) => (oyentesRedes.add(o), () => void oyentesRedes.delete(o)), () => hiloRedes)
 /** El tamaño fijo de cada pestaña que lo tiene. */
 const pantallas = new Map<string, PantallaNavegador>(leerGuardado(localStorage, CLAVE_PANTALLAS))
 /** Las pestañas de cada hilo. Duran lo que la ventana: sus páginas no sobreviven a cerrarla. */
@@ -120,6 +128,12 @@ export function abrirNavegador(hilo: string, si: boolean) {
   else abiertos.delete(hilo)
   // Los últimos 50: los de hilos borrados se van solos.
   localStorage.setItem(CLAVE, JSON.stringify([...abiertos].slice(-50)))
+  // El de redes que se mira: el último que se abrió; al cerrarlo, el que quede (la principal, si está).
+  if (esHiloRedes(hilo)) {
+    if (si) hiloRedes = hilo
+    else if (hiloRedes === hilo) hiloRedes = [...abiertos].find((h) => esHiloRedes(h)) ?? null
+    avisarRedes()
+  }
   avisar()
 }
 
@@ -129,7 +143,7 @@ if (puente) {
     estados.set(e.hilo, e)
     // El agente empieza a usarlo: se abre en su hilo, para verlo trabajar. Si lo cierras, sigue cerrado hasta la próxima.
     // El de las redes no: Hermit se conecta también para mirar la sesión, y lo abren Mis videos (al subir) y Opciones.
-    if (e.agente && !antes?.agente && e.hilo !== NAVEGADOR_REDES) {
+    if (e.agente && !antes?.agente && e.hilo !== NAVEGADOR_REDES && !e.hilo.startsWith(`${NAVEGADOR_REDES}:`)) {
       abrirNavegador(e.hilo, true)
       ponerPestanas(e.hilo, { ...pestanasDe(e.hilo), activa: e.hilo })
     }
@@ -197,7 +211,7 @@ function tapado(caja: HTMLElement, r: DOMRect) {
 /** El panel: sus pestañas, su barra y, debajo, la caja donde la ventana pone la página de la pestaña. */
 export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando: boolean }) {
   const { ids, activa } = usePestanas(hilo)
-  const redes = hilo === NAVEGADOR_REDES
+  const redes = esHiloRedes(hilo)
   const e = useEstado(activa)
   const guardada = usePantalla(activa)
   const caja = useRef<HTMLDivElement>(null)

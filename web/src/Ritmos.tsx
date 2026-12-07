@@ -1,22 +1,26 @@
 import { useEffect, useState } from 'react'
 import { horasDelRitmo, resumenRitmo } from '../../shared/ritmo'
-import type { EstadoRitmo, Ritmo } from '../../shared/types'
+import type { CalendarioRed, EstadoRitmo, RedId, Ritmo } from '../../shared/types'
 import { api } from './api'
 import { Confirm } from './Confirm'
 import { Logo } from './Logos'
+import { claveDestino } from './Redes'
 import './Ritmos.css'
 
+const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram' }
+
 /**
- * En «Mis videos»: a qué ritmo salen los videos, uno para TikTok e Instagram (`server/redes/`) y otro para YouTube
- * (`server/youtube.ts`). Guardarlo vale para lo que programes después. Lo que ya tiene hora pasa al ritmo nuevo solo con
- * «Pasar al ritmo nuevo», que pide confirmación: es una decisión aparte, no un efecto de guardar.
+ * En «Mis videos»: a qué ritmo salen los videos. Cada destino tiene el suyo: cada cuenta de TikTok el suyo (si no
+ * tiene, el de la red), Instagram el de la red (`server/redes/`); YouTube el suyo (`server/youtube.ts`). Guardarlo vale
+ * para lo que programes después. Lo que ya tiene hora pasa al ritmo nuevo solo con «Pasar al ritmo nuevo», que pide
+ * confirmación: es una decisión aparte, no un efecto de guardar.
  */
 export function Ritmos() {
   const [hay, setHay] = useState<Record<string, boolean>>({})
   const ver = (base: string) => (si: boolean) => setHay((h) => ({ ...h, [base]: si }))
   return (
     <div className="ritmos">
-      <RitmoDe base="/api/redes" titulo="TikTok e Instagram" logos={['tiktok', 'instagram']} evento="hermit-redes" onConectada={ver('/api/redes')} />
+      <RitmosRedes onAlguna={ver('/api/redes')} />
       <RitmoDe base="/api/youtube" titulo="YouTube" logos={['youtube']} evento="hermit-youtube" onConectada={ver('/api/youtube')} />
       {Object.keys(hay).length === 2 && !hay['/api/redes'] && !hay['/api/youtube'] && (
         <p className="muted small">Conecta TikTok, Instagram o YouTube en Opciones → Redes para elegir a qué ritmo salen.</p>
@@ -25,23 +29,42 @@ export function Ritmos() {
   )
 }
 
+/** Un ritmo por cada destino conectado (cada cuenta de TikTok, Instagram): los de `/api/redes/calendario`. */
+function RitmosRedes({ onAlguna }: { onAlguna(si: boolean): void }) {
+  const [destinos, setDestinos] = useState<CalendarioRed[] | null>(null)
+  const leer = () => api<CalendarioRed[]>('/api/redes/calendario').then(setDestinos, () => setDestinos([]))
+  useEffect(() => {
+    void leer()
+    addEventListener('hermit-redes', leer)
+    return () => removeEventListener('hermit-redes', leer)
+  }, [])
+  useEffect(() => {
+    if (destinos) onAlguna(destinos.length > 0)
+  }, [destinos])
+  return (destinos ?? []).map((d) => (
+    <RitmoDe key={claveDestino(d)} base="/api/redes" d={claveDestino(d)} titulo={d.nombre ? `${NOMBRE[d.red]} ${d.nombre}` : NOMBRE[d.red]} logos={[d.red]} evento="hermit-redes" onConectada={() => {}} />
+  ))
+}
+
 const hoy = () => new Date().toLocaleDateString('sv')
 
-/** El ritmo de unas redes: los campos, «Guardar» y, si lo programado va con otro ritmo, «Pasar al ritmo nuevo». */
-function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento: string; onConectada(si: boolean): void }) {
+/** El ritmo de un destino (`d`, la llave de `claveDestino`; sin ella, el de toda la API): los campos, «Guardar» y, si lo programado va con otro ritmo, «Pasar al ritmo nuevo». */
+function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento: string; d?: string; onConectada(si: boolean): void }) {
   const [estado, setEstado] = useState<EstadoRitmo | null>(null)
   const [form, setForm] = useState<Ritmo | null>(null)
   const [error, setError] = useState('')
   const [hecho, setHecho] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
+  const d = props.d ? `?d=${encodeURIComponent(props.d)}` : ''
   const recibir = (r: EstadoRitmo) => (setEstado(r), setForm(r.ritmo))
   useEffect(() => {
-    api<EstadoRitmo>(`${props.base}/ritmo`).then(
+    api<EstadoRitmo>(`${props.base}/ritmo${d}`).then(
       (r) => (recibir(r), props.onConectada(r.conectada)),
       () => props.onConectada(false)
     )
-  }, [props.base])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [props.base, props.d])
   if (!estado?.conectada || !form) return null
 
   const cambiado = JSON.stringify(form) !== JSON.stringify(estado.ritmo)
@@ -54,12 +77,12 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
   }
   function guardar() {
     setGuardando(true)
-    api<EstadoRitmo>(`${props.base}/ritmo`, form)
+    api<EstadoRitmo>(`${props.base}/ritmo`, { ...form, ...(props.d ? { d: props.d } : {}) })
       .then(recibir, (e) => setError(e.message))
       .finally(() => setGuardando(false))
   }
   async function pasar() {
-    const r = await api<EstadoRitmo & { movidas: number }>(`${props.base}/reacomodar`, {})
+    const r = await api<EstadoRitmo & { movidas: number }>(`${props.base}/reacomodar`, props.d ? { d: props.d } : {})
     recibir(r)
     setHecho(r.movidas === 1 ? 'Listo: 1 publicación cambió de hora.' : `Listo: ${r.movidas} publicaciones cambiaron de hora.`)
     dispatchEvent(new Event(props.evento))

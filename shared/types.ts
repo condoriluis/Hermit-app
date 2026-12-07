@@ -494,6 +494,27 @@ export interface Enlace {
 export type RedId = 'tiktok' | 'instagram'
 
 /**
+ * Una cuenta de una red que admite varias (hoy, TikTok: cada una con su sesión de navegador, su cola y su ritmo).
+ * `id` es estable y va en cada `Publicacion.cuenta`; `nombre` es con quién está la sesión (`'@usuario'`, `null` si aún
+ * no entra). `ritmo` es el suyo: si falta, vale el de la red (`datos.ritmo`).
+ */
+export interface Cuenta {
+  id: string
+  nombre: string | null
+  ritmo?: Ritmo
+}
+
+/**
+ * A dónde puede ir un video: una red conectada, y dentro de ella una cuenta si la red admite varias (TikTok). `cuenta`
+ * es la `id` de `Red.cuentas`; sin ella, la red de una sola cuenta (Instagram). `nombre` es `'@usuario'`, para la interfaz.
+ */
+export interface DestinoRed {
+  red: RedId
+  cuenta?: string
+  nombre?: string
+}
+
+/**
  * El ritmo de publicación: `porDia` videos cada `cadaDias` días (contados desde `inicio`, `'2026-10-27'`), el primero a
  * las `desde` (`'12:00'`) y cada uno `cadaMin` minutos después. Lo eliges en «Mis videos»; las cuentas, en `shared/ritmo.ts`.
  */
@@ -523,7 +544,10 @@ export interface EstadoRitmo {
 export interface Red {
   id: RedId
   nombre: string
+  /** Con quién está la sesión de una red de una sola cuenta (Instagram). En las de varias, `cuentas`. */
   cuenta: string | null
+  /** Las cuentas de una red que admite varias (TikTok), cada una con su sesión, su cola y su ritmo. */
+  cuentas?: CuentaRed[]
   ritmo: Ritmo
   token: boolean
   /** Estaba conectada y la red cerró la sesión: lo de su cola espera a que se vuelva a conectar. */
@@ -535,6 +559,16 @@ export interface Red {
   /** Cuándo caduca su token (`Date.now()`), si la red lo dijo; y por qué falló la última renovación, si falló. */
   caduca?: number
   renovacion?: string
+}
+
+/** Una cuenta de `Red.cuentas`: lo guardado más lo que se sabe ahora de su sesión. */
+export interface CuentaRed extends Cuenta {
+  /** Estaba conectada y la red cerró la sesión: lo de su cola espera a que se vuelva a conectar. */
+  sinSesion?: boolean
+  /** Se está entrando con ella en el navegador de la app (para mostrar su página). */
+  iniciando?: boolean
+  /** Entraste con Google en Edge para esta cuenta: eso va en una ventana de Edge, y la sesión pasa sola a la app. */
+  enEdge?: boolean
 }
 
 /** Lo que cada estilo pide al publicar: los hashtags que van siempre (sin `#`). */
@@ -551,6 +585,8 @@ export interface Borrador {
   texto: string
   tags: string[]
   aviso?: string
+  /** Los destinos a los que va (`DestinoRed` en llave: `'instagram'`, `'tiktok:c2'`); sin ella, a todos los conectados. */
+  destinos?: string[]
 }
 
 /**
@@ -563,6 +599,8 @@ export interface Borrador {
  */
 export interface Publicacion extends Borrador {
   red: RedId
+  /** La cuenta de la red a la que va (las `id` de `Red.cuentas`); sin ella, la única o la de antes. */
+  cuenta?: string
   cardId?: string
   huella: string
   cuando?: string
@@ -583,11 +621,15 @@ export interface MarcasDeRedes {
   verticales: string[]
   publicaciones: Record<string, Publicacion[]>
   redes: RedId[]
+  /** Los destinos a los que se puede programar: cada red conectada, y cada cuenta de las que admiten varias. */
+  destinos: DestinoRed[]
   otraVersion: string[]
   programados: string[]
   calendario: CalendarioRed[]
   /** Hermit sube algo ahora por el navegador de las redes (TikTok): Mis videos lo enseña mientras tanto. */
   enNavegador?: boolean
+  /** El hilo de esa página (`'redes'` la principal, `'redes:<cuenta>'` otra cuenta de TikTok). */
+  hiloNavegador?: string
 }
 
 /**
@@ -597,6 +639,10 @@ export interface MarcasDeRedes {
  */
 export interface CalendarioRed {
   red: RedId
+  /** La cuenta de la red (las `id` de `Red.cuentas`); sin ella, la red de una sola cuenta. */
+  cuenta?: string
+  /** Cómo se llama esa cuenta (`'@usuario'`), para distinguirla en la interfaz. */
+  nombre?: string
   porDia: number
   dias: { dia: string; videos: { cuando: string; estado: Publicacion['estado'] }[] }[]
   siguiente: string
@@ -615,7 +661,7 @@ export interface RedesEstilo extends MarcasDeRedes {
 export interface AvisoRedes {
   fallos: { cardId: string; titulo: string; n: number }[]
   sinVideo: Publicacion[]
-  sinSesion: RedId[]
+  sinSesion: DestinoRed[]
   roto?: string
 }
 

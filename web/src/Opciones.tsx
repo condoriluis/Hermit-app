@@ -34,18 +34,21 @@ export { Requisitos } from './OpcionesRequisitos'
  */
 export function Opciones({ creador, onDone, seccion: inicial }: { creador: boolean; onDone(): void; seccion?: string }) {
   const [iniciando, setIniciando] = useState(false)
+  // El hilo de la página que se conecta (`redes:<cuenta>` en TikTok con varias): el globo abre esa.
+  const [hiloIniciando, setHiloIniciando] = useState<string | undefined>()
+  const onIniciando = (si: boolean, hilo?: string) => (setIniciando(si), setHiloIniciando(hilo))
   // A la derecha, como en los hilos, el navegador de las redes mientras inicias sesión en él: se abre solo al conectar
   // TikTok, y el globo del título lo enseña o lo esconde.
   return (
     <ConNavegadorRedes puede={iniciando}>
-      <Ajustes creador={creador} seccion={inicial} onDone={onDone} iniciando={iniciando} onIniciando={setIniciando} />
+      <Ajustes creador={creador} seccion={inicial} onDone={onDone} iniciando={iniciando} hiloIniciando={hiloIniciando} onIniciando={onIniciando} />
     </ConNavegadorRedes>
   )
 }
 
 type Seccion = 'redes' | 'agentes' | 'voz' | 'flow' | 'articulos' | 'llaves' | 'dictado' | 'radar' | 'avisos' | 'equipo' | 'herramientas' | 'apoyo' | 'ayuda'
 
-function Ajustes({ creador, onDone, iniciando, onIniciando, seccion: inicial }: { creador: boolean; onDone(): void; iniciando: boolean; onIniciando(si: boolean): void; seccion?: string }) {
+function Ajustes({ creador, onDone, iniciando, hiloIniciando, onIniciando, seccion: inicial }: { creador: boolean; onDone(): void; iniciando: boolean; hiloIniciando?: string; onIniciando(si: boolean, hilo?: string): void; seccion?: string }) {
   const req = useRequisitos(true)
   // Uno para Voz y Google Flow: la cuenta de la voz también genera en Flow, y quitarla en uno la quita en el otro.
   const voz = useVoz()
@@ -75,7 +78,7 @@ function Ajustes({ creador, onDone, iniciando, onIniciando, seccion: inicial }: 
         </button>
         <div className="opciones-titulo">
           <h1>Opciones</h1>
-          {iniciando && <BotonNavegador hilo={NAVEGADOR_REDES} trabajando={false} />}
+          {iniciando && <BotonNavegador hilo={hiloIniciando ?? NAVEGADOR_REDES} trabajando={false} />}
         </div>
         <div className="opciones-cuerpo">
           <nav className="opciones-nav" aria-label="Secciones">

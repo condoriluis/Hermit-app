@@ -97,3 +97,12 @@
 /* Los pasos para conectar una red con tus propias credenciales. */
 .guia { margin: 6px 0 8px; padding-left: 20px; }
 .guia li + li { margin-top: 5px; }
+
+/* Las cuentas de una red que admite varias (TikTok): una fila por cuenta, cada una con su sesión y su ritmo. */
+.cuentas-red { display: flex; flex-direction: column; }
+.cuentas-red .item + .item { border-top: 1px solid var(--line); }
+
+/* En «Programar», a qué destinos va cada video: fichas que se encienden y se apagan. */
+.programar-destinos { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip.destino { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12px; cursor: pointer; }
+.chip.destino.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }

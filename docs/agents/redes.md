@@ -13,17 +13,23 @@ por la nube). Esto es lo que un hilo necesita para mirarla o moverla sin escribi
 
 ## Mirar y mover
 
-`npm run redes` enseña la cola de cada red, de hoy en adelante, y lo que falló, con la `ref` de cada una. Las órdenes
-están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker de Instagram), `quitar`, `reintentar` y
-`deshacer`. Lo que cambia algo va por la API de Hermit, que también lo quita de la red.
+`npm run redes` enseña la cola de cada destino (la red y, si la admite, su cuenta: `tiktok:c2`), de hoy en adelante, y lo
+que falló, con la `ref` de cada una. Las órdenes están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el
+Worker de Instagram), `quitar`, `reintentar` y `deshacer`. Lo que cambia algo va por la API de Hermit, que también lo
+quita de la red.
 
+- TikTok admite varias cuentas (Instagram, una): cada una es un destino con su sesión de navegador, su cola y su ritmo.
+  Se añaden y quitan en Opciones → Redes; al programar, cada video elige a qué destinos va (`borrador.destinos`, llaves
+  `'instagram'`, `'tiktok:principal'`, `'tiktok:c2'`; sin ella, a todos los conectados). El ritmo de cada uno se cambia en
+  «Mis videos» → Ritmo de publicación (`/api/redes/ritmo?d=<llave>`; `reacomodar` igual, con `{d}`).
 - Mover una ya programada es `quitar` y volver a programarla: la API no cambia la hora de una publicación.
 - Programar es `POST /api/redes/borradores` (los textos que escribe Claude) y después `POST /api/redes/programar`, con la
-  `cardId` y las rutas. Cada una cae en el siguiente hueco libre del ritmo (`ritmo` en `data/redes/redes.json`).
-- El ritmo lo elige el usuario en «Mis videos» → Ritmo de publicación (`/api/redes/ritmo`; el de YouTube,
-  `/api/youtube/ritmo`). Cambiarlo no mueve lo ya programado: eso es `POST /api/redes/reacomodar`, que solo se hace si
-  el usuario lo pide. Mueve lo de la cola y lo de Instagram (otra vez a la nube con su `ref`, sin subir el video); lo
-  que ya está en TikTok se queda a su hora.
+  `cardId` y las rutas. Cada una cae en el siguiente hueco libre del ritmo de su destino (el de la cuenta si tiene, si
+  no, `ritmo` en `data/redes/redes.json`).
+- El ritmo lo elige el usuario en «Mis videos» → Ritmo de publicación (`/api/redes/ritmo`, uno por destino con `?d=`; el
+  de YouTube, `/api/youtube/ritmo`). Cambiarlo no mueve lo ya programado: eso es `POST /api/redes/reacomodar`, que solo
+  se hace si el usuario lo pide. Mueve lo de la cola y lo de Instagram (otra vez a la nube con su `ref`, sin subir el
+  video); lo que ya está en TikTok se queda a su hora.
 - Una hora fuera del ritmo (p. ej. hoy a las 17:00) no tiene API: `quitar` la que aún está en `cola`, parar el servidor,
   poner en `data/redes/redes.json` su `estado: "cola"` y su `cuando`, y arrancarlo otra vez; la sube con esa hora.
 - La API está en `http://127.0.0.1:$PORT`. El puerto de la copia en que trabajas está en `$PORT`, y no siempre es 4848.
@@ -41,9 +47,12 @@ están en la cabecera de `scripts/redes.ts`: `nube` (lo que espera en el Worker 
   hora, y `ponerHora` usa la que le toque: `ponerEnCampos` (`14:30` y `2026-10-30`) o `ponerEnMenus` (`13:00` y
   `23 oct 2026`).
 - Con la ventana de Hermit abierta, TikTok va en la página `redes` del navegador integrado, con su perfil
-  (`persist:redes`), sin otra ventana: «Conectar» en Opciones → Redes la enseña ahí para iniciar sesión. Sin la ventana,
-  va en un Edge con el perfil `data/redes/perfil` y el puerto CDP 9334. Las dos sesiones son aparte: la de una no vale
-  en la otra. `POST /api/redes/tiktok/conectar` abre la página de iniciar sesión en el que toque. En la app, Google
+  (`persist:redes`), sin otra ventana: «Conectar» en Opciones → Redes la enseña ahí para iniciar sesión. Cada cuenta
+  adicional es otra página, `redes:<id>` (`persist:redes-<id>`), con su sesión y su cola. Sin la ventana, cada cuenta va
+  en un Edge con su perfil (`data/redes/perfil` la principal, `data/redes/perfiles/<id>` las demás), cada uno con el
+  puerto CDP que elige (`DevToolsActivePort` en su perfil). Las sesiones son aparte: la de una no vale en la otra.
+  `POST /api/redes/tiktok/conectar` abre la página de iniciar sesión en el que toque (`{cuenta}` dice cuál; sin ella, la
+  primera). En la app, Google
   rechaza su inicio de sesión («el navegador no es seguro»): si la página va a `accounts.google.com`, Hermit la devuelve
   al login, abre Edge con ese perfil para ese paso y, al ver la cuenta ahí, pasa las cookies de la red a la app y cierra
   Edge (`conGoogle` y `pasarDeEdge`). TikTok Studio pone «¿Salir del sitio?», que la app no contesta y que cancela

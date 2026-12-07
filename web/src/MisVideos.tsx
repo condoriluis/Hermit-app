@@ -49,16 +49,18 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
   // redes: mientras Hermit sube a TikTok, su navegador se ve a la derecha (`ConNavegadorRedes`); al acabar la cola, se
   // esconde. Entre un video y el siguiente no se cierra. Si lo escondes tú, sigue escondido.
   const enNavegador = !!datos?.redes?.enNavegador
+  // La página de la cuenta que sube ahora (la principal es `redes`; otra cuenta de TikTok, `redes:<cuenta>`).
+  const hiloRedes = datos?.redes?.hiloNavegador ?? NAVEGADOR_REDES
   const abrio = useRef(false)
   useEffect(() => {
     if (enNavegador) {
       abrio.current = true
-      return void abrirNavegador(NAVEGADOR_REDES, true)
+      return void abrirNavegador(hiloRedes, true)
     }
     if (!abrio.current) return
-    const t = setTimeout(() => ((abrio.current = false), abrirNavegador(NAVEGADOR_REDES, false)), 5000)
+    const t = setTimeout(() => ((abrio.current = false), abrirNavegador(hiloRedes, false)), 5000)
     return () => clearTimeout(t)
-  }, [enNavegador])
+  }, [enNavegador, hiloRedes])
 
   return (
     <Galeria
@@ -95,7 +97,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
               Eliminar los que ya se programaron ({programados.length})
             </button>
           )}
-          <BotonNavegador hilo={NAVEGADOR_REDES} trabajando={enNavegador} /> {/* redes */}
+          <BotonNavegador hilo={hiloRedes} trabajando={enNavegador} /> {/* redes */}
         </>
       }
     >

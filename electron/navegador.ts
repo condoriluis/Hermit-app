@@ -39,8 +39,20 @@ const PARTICION_REDES = 'persist:redes'
 const PARTICION_VOZ = 'persist:voz'
 /** Las páginas con su propio perfil: el de las demás lo comparten los agentes. */
 const PERFILES: Record<string, string> = { [NAVEGADOR_REDES]: PARTICION_REDES, [NAVEGADOR_VOZ]: PARTICION_VOZ }
+/**
+ * El perfil de una página: el suyo si es de las redes o la voz; si no, el compartido de los agentes. `redes:<cuenta>`
+ * es otra cuenta de TikTok (`persist:redes-<cuenta>`): cada una con su sesión, su cola y su ritmo.
+ */
+function perfilDe(hilo: string): string | undefined {
+  const fijo = PERFILES[hilo]
+  if (fijo) return fijo
+  const m = /^redes:([\w-]+)$/.exec(hilo)
+  return m ? `persist:redes-${m[1]}` : undefined
+}
+/** Los perfiles ya preparados (los de las cuentas de TikTok nacen al conectar la primera). */
+const perfilesHechos = new Set<string>()
 /** Si Chromium puede frenar una página cuando no se ve y nadie la usa. */
-const frenable = (hilo: string) => !PERFILES[hilo]
+const frenable = (hilo: string) => !perfilDe(hilo)
 /** Lo que espera una página que nadie ve ni usa antes de cerrarse. */
 const OCIOSA = 20 * 60_000
 /** --bg de web/src/styles.css: lo que se ve mientras la página pinta. */
@@ -129,7 +141,10 @@ const enGoogle: EnGoogle = {
 /** Pone el navegador: lo que pide la interfaz, el perfil de las páginas y el relevo para el agente. */
 export function iniciarNavegador(appDir: string) {
   carpeta = appDir
-  for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) prepararPerfil(session.fromPartition(p))
+  for (const p of [PARTICION, PARTICION_REDES, PARTICION_VOZ]) {
+    perfilesHechos.add(p)
+    prepararPerfil(session.fromPartition(p))
+  }
 
   ipcMain.on('navegador:ver', (_e, hilo: string | null, caja?: Caja, pantalla?: PantallaNavegador | null) => ver(hilo, caja, pantalla))
   ipcMain.on('navegador:ir', (_e, hilo: string, url: string) => {
@@ -189,7 +204,13 @@ export function ventanaDelNavegador(v: BrowserWindow) {
 
 /** Una página nueva para un hilo, en blanco y escondida. */
 function abrir(hilo: string): Hoja {
-  const partition = PERFILES[hilo] ?? PARTICION
+  const perfil = perfilDe(hilo)
+  const partition = perfil ?? PARTICION
+  // El perfil de una cuenta de TikTok nace con su primera página.
+  if (perfil && !perfilesHechos.has(partition)) {
+    perfilesHechos.add(partition)
+    prepararPerfil(session.fromPartition(partition))
+  }
   const v = new WebContentsView({ webPreferences: { partition, sandbox: true, backgroundThrottling: frenable(hilo) } })
   v.setBackgroundColor(FONDO)
   v.setVisible(false)
@@ -201,9 +222,9 @@ function abrir(hilo: string): Hoja {
     if (wc.debugger.isAttached()) await wc.debugger.sendCommand('Emulation.setFocusEmulationEnabled', { enabled: !ahorro })
   })
   // La de las redes publica escondida: el video que sube no suena. La de la voz tampoco suena al generar.
-  if (PERFILES[hilo]) wc.setAudioMuted(true)
+  if (perfil) wc.setAudioMuted(true)
   // Google no deja entrar dentro de la app: se entra en Edge (`google.ts`). Las redes y la voz lo hacen a su manera.
-  if (!PERFILES[hilo]) {
+  if (!perfil) {
     vigilarGoogle(wc.session, carpeta, wc, enGoogle)
     wc.on('did-create-window', (w) => {
       ventanasDeGoogle.set(w.webContents, w)
@@ -223,7 +244,7 @@ function abrir(hilo: string): Hoja {
     if (!/^https?:\/\//i.test(url)) return { action: 'deny' }
     // Lo que usan las redes, la voz y el agente es una sola página: lo que abriría otra se abre en ella, o el agente lo
     // perdería, y una pestaña ya no tendría el perfil de esa página.
-    if (!PERFILES[hilo] && !h.conexiones.size) {
+    if (!perfil && !h.conexiones.size) {
       // Los inicios de sesión con ventana (OAuth) necesitan que esta siga viva y conectada a la suya.
       if (disposition === 'new-window')
         return { action: 'allow', overrideBrowserWindowOptions: { parent: ventana, width: 520, height: 680, autoHideMenuBar: true, backgroundColor: FONDO } }
@@ -384,7 +405,7 @@ function colocar(h: Hoja) {
   h.actividad.ver(visible && ventana!.isVisible() && !ventana!.isMinimized())
   // Lo que no se ve no suena: la página sigue viva (pestañas, sesión, el agente), pero muda. Las de los
   // perfiles (redes, voz) ya nacen mudas y lo siguen.
-  const suena = visible && ventana!.isVisible() && !ventana!.isMinimized() && !PERFILES[h.hilo]
+  const suena = visible && ventana!.isVisible() && !ventana!.isMinimized() && !perfilDe(h.hilo)
   v.webContents.setAudioMuted(!suena)
   if (!visible || !ventana || !vista) return v.setVisible(false)
   // La caja llega en píxeles de la interfaz: con zoom, no son los de la ventana.

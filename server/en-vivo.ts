@@ -1189,7 +1189,7 @@ export function enVivo(app: string, broadcast: (msg: ServerPush) => void) {
    */
   async function sesionFacebook(): Promise<boolean> {
     try {
-      if (!(await navegadorAbierto())) return false
+      if (!(await navegadorAbierto(app, 'principal'))) return false
       const ctx = await navegadorDeRedes(app)
       const cs = await ctx.cookies()
       return cs.some((c) => c.name === 'c_user' && c.domain.replace(/^\./, '').endsWith('facebook.com'))

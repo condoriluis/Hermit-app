@@ -10,6 +10,7 @@ import { Dictado } from './Dictado'
 import { EditorImagen } from './EditorImagen'
 import { Icono } from './Iconos'
 import { MisImagenes } from './MisImagenes'
+import { toast } from './Toast'
 import './EstudioImagenes.css'
 
 /**
@@ -262,9 +263,12 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
     try {
       await api<{ ok: boolean; video: string }>(`${RUTA}/video`, { id: imagen.id })
       setVideosHechos((s) => new Set(s).add(imagen.id))
+      toast.success('Imagen pasada a video', { descripcion: 'Ya está en «Mis videos» para programarla en tus redes.' })
       dispatchEvent(new Event('hermit-videos'))
     } catch (e) {
-      setFalloVideo(e instanceof Error ? e.message : 'No pude pasar la imagen a video.')
+      const mensaje = e instanceof Error ? e.message : 'No pude pasar la imagen a video.'
+      setFalloVideo(mensaje)
+      toast.error(mensaje)
     } finally {
       setPasandoVideo(undefined)
     }

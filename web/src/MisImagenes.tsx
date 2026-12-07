@@ -4,6 +4,7 @@ import { api } from './api'
 import { Confirm } from './Confirm'
 import { Icono } from './Iconos'
 import { Galeria, Rejilla, usePiezas } from './Piezas'
+import { toast } from './Toast'
 
 /**
  * «Mis imágenes»: las imágenes terminadas de las skills que generan imágenes, del más nuevo al más viejo. Cada tarjeta es
@@ -57,16 +58,23 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   const pasarMarcadas = async () => {
     setPasando(true)
     setFallo('')
+    let hechas = 0
     for (const i of seleccion) {
       try {
         await api('/api/piezas/video', { ruta: i.ruta })
         marcar(i.ruta, false)
+        hechas++
       } catch (e) {
-        setFallo(e instanceof Error ? e.message : 'No pude pasar una imagen a video.')
+        const mensaje = e instanceof Error ? e.message : 'No pude pasar una imagen a video.'
+        setFallo(mensaje)
+        if (hechas) toast.error(`Se pasaron ${hechas === 1 ? '1 imagen' : `${hechas} imágenes`} y falló una`, { descripcion: mensaje })
+        else toast.error(mensaje)
         break
       }
     }
     setPasando(false)
+    if (hechas === seleccion.length && hechas)
+      toast.success(hechas === 1 ? '1 imagen pasada a video' : `${hechas} imágenes pasadas a video`, { descripcion: 'Ya están en «Mis videos» para programarlas en tus redes.' })
     dispatchEvent(new Event('hermit-videos'))
   }
   // Incrustada en el estudio (`ocultarVacia`): sin imágenes ni error, no ocupa sitio; con error sí se ve.
@@ -287,9 +295,12 @@ function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: Image
     try {
       const r = await api<{ video: string }>('/api/piezas/video', { ruta: imagen.ruta })
       setHecho(r.video)
+      toast.success('Imagen pasada a video', { descripcion: 'Ya está en «Mis videos» para programarla en tus redes.' })
       dispatchEvent(new Event('hermit-videos'))
     } catch (e) {
-      setFallo(e instanceof Error ? e.message : 'No pude pasar la imagen a video.')
+      const mensaje = e instanceof Error ? e.message : 'No pude pasar la imagen a video.'
+      setFallo(mensaje)
+      toast.error(mensaje)
     } finally {
       setPasando(false)
     }

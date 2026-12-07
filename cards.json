@@ -56,6 +56,55 @@
     "muestra": "estilos/video-explicativo.webp"
   },
   {
+    "id": "video-stickman-3d",
+    "title": "Stickman 3D",
+    "description": "Un reel de monigotes de tinta contando una historia absurda en un mundo 3D pintado: regla que se rompe, consecuencia, explicación y cierre en un minuto. Personajes de línea, sets pintados a mano, cámara que nunca para, efectos y sonidos.",
+    "skill": "video-stickman-3d",
+    "produce": "video",
+    "musica": true,
+    "icon": "monigote",
+    "etapas": [
+      {
+        "nombre": "Guion",
+        "listo": "guion.md",
+        "copiar": true,
+        "fase": "guion"
+      },
+      {
+        "nombre": "Momentos",
+        "listo": "momentos.json",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Tu voz",
+        "listo": "fuentes/voz/original.wav",
+        "espera": "Graba el guion (con el celular basta) y súbelo aquí o mándalo por el chat.",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Voz lista",
+        "listo": "fuentes/voz/rapida.wav",
+        "fase": "sonido"
+      },
+      {
+        "nombre": "Revisión",
+        "listo": "revision/hoja.png",
+        "fase": "video"
+      },
+      {
+        "nombre": "Video",
+        "listo": "out/!(render*|borrador*|_*).mp4",
+        "fase": "video"
+      },
+      {
+        "nombre": "Portada",
+        "listo": "{portada.png,portada/*.png}",
+        "fase": "entrega"
+      }
+    ],
+    "muestra": "estilos/video-stickman-3d.webp"
+  },
+  {
     "id": "video-el-diff",
     "title": "El Diff",
     "description": "Tu noticiero para TikTok o YouTube, con tu nombre, tu sello y tu despedida: le das un enlace o un tema, te escribe el guion, grabas tu voz y arma el episodio, o un short.",
@@ -828,7 +877,7 @@
   {
     "id": "imagenes",
     "title": "Imágenes con IA",
-    "description": "Genera solo imágenes con IA a partir de lo que le pidas; cada una queda en «Mis imágenes», lista para verla o borrarla. Sin video ni artículos.",
+    "description": "Genera hasta 10 imágenes con IA por tanda a partir de lo que le pidas; cada una queda en «Mis imágenes», lista para verla o borrarla. Sin video ni artículos.",
     "skill": "imagenes",
     "produce": "imagen",
     "videosExtra": "{app}/data/imagenes/videos",

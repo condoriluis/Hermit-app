@@ -15,6 +15,12 @@ export interface Card {
   skill?: string
   /** Carpeta donde trabaja el agente. `{app}` es la carpeta de Hermit. Si falta, es `<trabajo>/<id>` (`carpetaTrabajo`). */
   cwd: string
+  /**
+   * Otras carpetas donde esta card puede dejar videos terminados (`*-video.mp4`), además de las de `cwd`: la card
+   * `imagenes` las usa para los videos de las imágenes del estudio de Imágenes (`data/imagenes/videos`). `{app}` se
+   * resuelve como en `cwd`.
+   */
+  videosExtra?: string
   icon?: string
   /** La imagen de muestra del estilo (`web/public/<ruta>`): la card la enseña siempre; sus piezas reales
    * (el último video, la última imagen, la portada del último artículo) se ven al abrirla. */

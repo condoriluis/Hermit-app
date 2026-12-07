@@ -54,16 +54,16 @@ async function tamano(ruta: string): Promise<{ w: number; h: number } | undefine
 const par = (n: number) => Math.max(2, Math.round(n / 2) * 2)
 
 /**
- * Pasa una imagen a `<nombre>-video.mp4` (6 s, 30 fps, acercamiento suave del 12 % como máximo, mismo encuadre). Si ya
- * hay uno se rehace: es lo que se pide al pulsarlo. Devuelve la ruta del mp4.
+ * Pasa una imagen a video (6 s, 30 fps, acercamiento suave del 12 % como máximo, mismo encuadre). Sin `salida`, queda en
+ * `<nombre>-video.mp4` junto a la imagen; con ella, en esa ruta (así las del estudio de Imágenes caen en su propia
+ * carpeta de videos). Si ya hay uno se rehace: es lo que se pide al pulsarlo. Devuelve la ruta del mp4.
  */
-export async function imagenAVideo(rutaImagen: string): Promise<string> {
+export async function imagenAVideo(rutaImagen: string, salida = videoDe(rutaImagen)): Promise<string> {
   const medida = (await tamano(rutaImagen)) ?? { w: 1024, h: 1024 }
   // Que quepa en 1080×1920 sin cortar el encuadre; nunca más de 2× (una imagen chica no se estira de más).
   const escala = Math.min(1080 / medida.w, 1920 / medida.h, 2)
   const w = par(medida.w * escala)
   const h = par(medida.h * escala)
-  const salida = videoDe(rutaImagen)
   await execFileP('ffmpeg', [
     '-nostdin',
     '-v',

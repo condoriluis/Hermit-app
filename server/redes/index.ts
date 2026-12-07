@@ -532,7 +532,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
     const prompt = [
       `Escribe la descripción de un video vertical para redes (TikTok, Shorts, Reels), en español de México, para el canal del usuario.`,
       deImagen
-        ? `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`: un video corto hecho de una sola imagen (\`${deImagen}.png\`, o la que esté en su carpeta con ese nombre), del estilo «${card.title}». Abajo van los archivos de su carpeta: el \`encargo.md\` dice qué se pidió y el \`lista.json\`, el prompt de cada imagen. La descripción habla de lo que dice la imagen, no del movimiento.`
+        ? `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`: un video corto hecho de una sola imagen (la que está en su carpeta con el mismo nombre), del estilo «${card.title}». Abajo van los archivos de su carpeta: el \`encargo.md\` dice qué se pidió y el \`lista.json\`, el prompt de cada imagen; en las del estudio de Imágenes, un \`.txt\` con el prompt, el estilo y el modelo de esa imagen. La descripción habla de lo que dice la imagen, no del movimiento.`
         : `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`, del estilo «${card.title}». Abajo van los archivos de su carpeta.`,
       `Si es uno de varios cortes de un episodio (por ejemplo \`out/redes/2-algo.mp4\`), habla solo de ese corte; \`out/el-diff-final.mp4\` (o \`out/redes/0-completo.mp4\`, en los de antes) es el episodio entero.`,
       ``,

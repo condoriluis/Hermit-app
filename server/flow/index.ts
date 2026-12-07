@@ -19,6 +19,7 @@ import { FalloNavegador, generarEnFlow, leerSaldo, NoArranco, paginaFlow, ponerA
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
 import { generarImagenGemini, LimiteGemini, paginaGemini } from './gemini.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
+import { imagenAVideo } from '../video-de-imagen.ts'
 
 /**
  * Las imágenes (Nano Banana) y los videos (Veo) de Google Flow, en las cuentas de Google del usuario, como los generaría
@@ -123,6 +124,9 @@ const IMAGEN = /\.(png|jpe?g|webp)$/i
 const POR_QUE: Record<Motivo, string> = { creditos: 'sin créditos de video', frenada: 'Flow la frenó por pedir mucho', sesion: 'perdió la sesión', navegador: 'fallo del navegador (reintentando)', limite: 'límite de imágenes de Gemini' }
 const dia = (ms: number) => new Date(ms).toLocaleDateString('sv')
 const hora = (ms: number) => new Date(ms).toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' })
+/** El nombre de carpeta de un video del estudio, de su prompt: minúsculas, sin acentos ni signos, corto. */
+const slugDeImagen = (texto: string) =>
+  texto.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
 /** Los días de `uso` que se guardan. */
 const DIAS_DE_USO = 62
 const sumar = (a: GastoFlow, b: GastoFlow): GastoFlow => ({ videos: a.videos + b.videos, creditos: a.creditos + b.creditos, imagenes: (a.imagenes ?? 0) + (b.imagenes ?? 0), gemini: (a.gemini ?? 0) + (b.gemini ?? 0) })
@@ -1057,6 +1061,43 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio) {
       encargos.set(id, actual)
       void procesarEstudio()
       return json(res, 200, actual)
+    }
+    // «Pasar a video» en la galería del estudio: la imagen se vuelve un video de 6 s con acercamiento suave
+    // (`imagenAVideo`) en `data/imagenes/videos/<slug>/` —su mp4, su copia y el `.txt` que el agente lee para escribirle
+    // el texto de las redes— y entra en «Mis videos» como pieza de la card `imagenes` (su `videosExtra`). Si ya se pasó,
+    // se rehace en su misma carpeta.
+    if (path === '/api/flow/estudio/video' && metodo === 'POST') {
+      const { id } = await cuerpo<{ id?: unknown }>(req)
+      if (typeof id !== 'string' || !ID_IMAGEN.test(id)) return json(res, 400, { error: 'Esa imagen no existe.' })
+      const fuente = join(estudio, `${id}.jpg`)
+      if (!existsSync(fuente)) return json(res, 404, { error: 'Esa imagen ya no está.' })
+      const meta = (await leerImagenEstudio(`${id}.json`)) ?? ({} as Partial<ImagenEstudio>)
+      const raiz = join(estudio, 'videos')
+      mkdirSync(raiz, { recursive: true })
+      // La carpeta de su video se reconoce por el id en la primera línea de su `.txt`.
+      const dirs = readdirSync(raiz, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name)
+      let slug = dirs.find((d) => {
+        try {
+          return readFileSync(join(raiz, d, `${d}.txt`), 'utf8').split('\n', 1)[0] === `Imagen: ${id}`
+        } catch {
+          return false
+        }
+      })
+      if (!slug) {
+        const base = slugDeImagen(typeof meta.prompt === 'string' ? meta.prompt : '') || 'imagen'
+        slug = base
+        for (let n = 2; dirs.includes(slug); n++) slug = `${base}-${n}`
+      }
+      const carpeta = join(raiz, slug)
+      mkdirSync(carpeta, { recursive: true })
+      copyFileSync(fuente, join(carpeta, `${slug}.jpg`))
+      const estilo = typeof meta.estilo === 'string' && Object.hasOwn(ESTILOS_IMAGEN, meta.estilo) ? ESTILOS_IMAGEN[meta.estilo as EstiloImagen].nombre : ''
+      guardar(join(carpeta, `${slug}.txt`), `Imagen: ${id}\nPrompt: ${meta.prompt ?? ''}\nEstilo: ${estilo}\nModelo: ${meta.modelo ?? ''}\nFormato: ${meta.formato ?? ''}\n`)
+      try {
+        return json(res, 200, { ok: true, video: await imagenAVideo(fuente, join(carpeta, `${slug}-video.mp4`)) })
+      } catch (err) {
+        return json(res, 500, { error: `No pude pasar la imagen a video: ${err instanceof Error ? err.message : String(err)}` })
+      }
     }
     // Una imagen que el usuario sube (ya en `data/attachments` por `/api/upload`): entra a la galería como una más, lista
     // para editarla. Los archivos son los mismos que los de un pedido (`.jpg`, su `.huella` y su `.json`).

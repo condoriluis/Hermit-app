@@ -1,7 +1,7 @@
 import { spawn } from 'node:child_process'
 import { closeSync, createReadStream, existsSync, fstatSync, globSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, type Stats, statSync, watch } from 'node:fs'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { basename, extname, isAbsolute, join, matchesGlob, relative, resolve, sep } from 'node:path'
+import { basename, dirname, extname, isAbsolute, join, matchesGlob, relative, resolve, sep } from 'node:path'
 import { enCurso, tiemposDe } from '../shared/etapas.ts'
 import { deTipo, type Archivo, type ArticuloHecho, type Avance, type AvanceCorto, type Card, type CarpetaDeVideo, type ImagenHecha, type MarcasDeRedes, type Pieza, type PiezasDeTodos, type PresentacionHecha, type Produce, type Render, type ServerPush, type SessionMeta, type VideoFinal, type VideoHecho } from '../shared/types.ts'
 import { cuerpo, json } from './http.ts'
@@ -296,6 +296,14 @@ export async function piezasApi(
     const ps = pieza.tipo === 'video' ? ((await marcas?.([pieza]))?.publicaciones[ruta] ?? []) : []
     if (ps.some((p) => p.estado === 'cola' || p.estado === 'subiendo')) return json(res, 409, { error: 'Está en la cola de una red: descártalo ahí (✕ en su insignia) antes de borrarlo.' })
     if ((await aLaPapelera([ruta])).length) return json(res, 409, { error: 'Windows no lo dejó mover a la Papelera: puede que otro programa lo tenga abierto.' })
+    // El contexto y la copia de la imagen de un video del estudio (`videosExtra`, p. ej. `data/imagenes/videos/<slug>/`)
+    // se van con él: son suyos, no piezas aparte.
+    const dir = dirname(ruta)
+    const base = basename(ruta).replace(/-video\.mp4$/i, '')
+    if (/\.mp4$/i.test(ruta) && cards.some((c) => c.videosExtra && (dir === c.videosExtra || dir.startsWith(c.videosExtra + sep)))) {
+      const suyos = [join(dir, `${base}.txt`), join(dir, `${base}.jpg`)].filter((f) => existsSync(f))
+      if (suyos.length) await aLaPapelera(suyos)
+    }
     return json(res, 200, { ok: true })
   }
   // «Pasar a video» en «Mis imágenes»: la imagen se convierte en `<nombre>-video.mp4` (6 s, acercamiento suave), que
@@ -345,9 +353,10 @@ export function imagenPieza(cards: Card[], sessions: Sessions, ruta: string): Im
   return p?.tipo === 'imagen' ? p : undefined
 }
 
-/** Si el archivo está dentro de las carpetas de una card que produce piezas: lo único que se sirve y se borra. */
+/** Si el archivo está dentro de las carpetas de una card que produce piezas (o de sus `videosExtra`): lo único que se
+ *  sirve y se borra. */
 function enPiezas(cards: Card[], file: string): boolean {
-  return cards.some((c) => !!c.produce && carpetasDe(c).some((f) => file.startsWith(f + sep)))
+  return cards.some((c) => !!c.produce && [...carpetasDe(c), ...(c.videosExtra ? [c.videosExtra] : [])].some((f) => file.startsWith(f + sep)))
 }
 
 /** Si un agente trabaja en la carpeta del archivo: hasta que termine, no se borra. */
@@ -400,10 +409,13 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
   // Las imágenes pasadas a video para las redes (`<nombre>-video.mp4`, `server/video-de-imagen.ts`): se publican y se
   // programan como videos, con su imagen de portada. Si la imagen se regeneró después, el video es de la versión vieja
   // y no cuenta hasta volver a pasarlo; si ya no está, el video queda como pieza propia.
-  if (card.produce === 'imagen')
-    for (const folder of carpetasDe(card)) {
+  if (card.produce === 'imagen') {
+    // Las de las carpetas de sus hilos, y las de `videosExtra` (las imágenes del estudio de Imágenes, en
+    // `data/imagenes/videos/<slug>/`: ahí el `**/` baja a la carpeta de cada una).
+    const donde = [...carpetasDe(card).map((dir) => ({ dir, patron: '*-video.mp4' })), ...(card.videosExtra ? [{ dir: card.videosExtra, patron: '**/*-video.mp4' }] : [])]
+    for (const { dir: folder, patron } of donde) {
       const hilo = hilos.get(folder)
-      for (const a of files(folder, '*-video.mp4')) {
+      for (const a of files(folder, patron)) {
         const file = join(folder, a.ruta)
         const imagen = imagenDe(file)
         if (imagen && (statSync(imagen, { throwIfNoEntry: false })?.mtimeMs ?? 0) > a.t) continue
@@ -423,6 +435,7 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
         })
       }
     }
+  }
   return videos.sort((a, b) => b.t - a.t)
 }
 

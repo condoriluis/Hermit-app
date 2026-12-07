@@ -223,6 +223,7 @@ export function readCards(file: string, appDir: string): Card[] {
   return cards.filter((c) => typeof c?.id === 'string' && c.id).map((c) => ({
     ...c,
     cwd: c.cwd ? c.cwd.replace('{app}', appDir) : join(carpetaTrabajo(appDir), c.id!),
+    ...(c.videosExtra ? { videosExtra: c.videosExtra.replace('{app}', appDir) } : {}),
     ...(c.etapas ? { etapas: c.etapas.map((e) => ({ ...e, muestra: e.muestra ?? e.listo })) } : {})
   }) as Card)
 }

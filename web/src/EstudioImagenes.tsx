@@ -151,6 +151,11 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
   const carga = usarCargaGaleria(imagenesGaleria.map((imagen) => imagen.id).join(','), !!imagenId)
   const [borrando, setBorrando] = useState<string>()
   const [porBorrar, setPorBorrar] = useState<ImagenEstudio>()
+  // Las que ya se pasaron a video para las redes en esta visita (`<slug>-video.mp4` en `data/imagenes/videos/`): quedan
+  // en «Mis videos» para programarlas.
+  const [videosHechos, setVideosHechos] = useState<ReadonlySet<string>>(new Set())
+  const [pasandoVideo, setPasandoVideo] = useState<string>()
+  const [falloVideo, setFalloVideo] = useState('')
   const campo = useRef<HTMLTextAreaElement>(null)
   const galeria = useRef<HTMLElement>(null)
   const desplazamiento = useRef(0)
@@ -250,6 +255,20 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
     setError('')
     campo.current?.focus()
   }
+  // La imagen se vuelve un video de 6 s con acercamiento suave y aparece en «Mis videos», lista para las redes.
+  const pasarVideo = async (imagen: ImagenEstudio) => {
+    setPasandoVideo(imagen.id)
+    setFalloVideo('')
+    try {
+      await api<{ ok: boolean; video: string }>(`${RUTA}/video`, { id: imagen.id })
+      setVideosHechos((s) => new Set(s).add(imagen.id))
+      dispatchEvent(new Event('hermit-videos'))
+    } catch (e) {
+      setFalloVideo(e instanceof Error ? e.message : 'No pude pasar la imagen a video.')
+    } finally {
+      setPasandoVideo(undefined)
+    }
+  }
 
   if (imagenId) {
     const imagen = estado?.imagen?.id === imagenId ? estado.imagen : estado?.imagenes.find((i) => i.id === imagenId)
@@ -333,6 +352,7 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
           {faltaFlow && <a href="#/opciones/flow">Conectar Google Flow en Opciones</a>}
           {esChatGPT && <p>Usa tu cuenta de <a href="#/opciones/agentes">ChatGPT en Hermit</a>. La proporción se pide al modelo y puede variar.</p>}
           {error && <p className="bad" role="alert">{error}</p>}
+          {falloVideo && <p className="bad" role="alert">{falloVideo}</p>}
         </div>}
       </form>
     </div>
@@ -375,6 +395,13 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
             <div className="imagen-acciones">
               <button type="button" className="boton" onClick={() => abrirEditor(imagen.id)}>Editar</button>
               <a className="boton" href={url(imagen)} download>Descargar</a>
+              {videosHechos.has(imagen.id) ? (
+                <a className="boton" href="#/mis-videos/imagenes" title="Ya es un video en «Mis videos»: ahí se programa en tus redes">En Mis videos</a>
+              ) : (
+                <button type="button" className="boton" disabled={pasandoVideo === imagen.id} title="Un video de 6 s con acercamiento suave: aparece en «Mis videos» para programarlo en tus redes" onClick={() => void pasarVideo(imagen)}>
+                  {pasandoVideo === imagen.id ? 'Pasando…' : 'Pasar a video'}
+                </button>
+              )}
               <Picker flotante label="Más" value="" disabled={!!borrando} groups={[{ label: 'Imagen', options: [
                 ...(!dictando ? [{ value: 'reutilizar', label: 'Reutilizar prompt' }] : []),
                 { value: 'borrar', label: 'Borrar imagen…' }

@@ -934,6 +934,7 @@
     "description": "Genera solo imágenes con IA a partir de lo que le pidas; cada una queda en «Mis imágenes», lista para verla o borrarla. Sin video ni artículos.",
     "skill": "imagenes",
     "produce": "imagen",
+    "videosExtra": "{app}/data/imagenes/videos",
     "icon": "imagen",
     "voz": false,
     "etapas": [

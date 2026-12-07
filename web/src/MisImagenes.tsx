@@ -39,16 +39,28 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
     const j = (indice + paso + enForma.length) % enForma.length
     if (enForma[j]) setViendo(enForma[j].ruta)
   }
-  // Las que aún no tienen su video para las redes (`<nombre>-video.mp4`): se pasan todas de una vez, una detrás de otra.
-  const sinVideo = imagenes.filter((i) => !i.video)
+  // Las que se pueden pasar a video para las redes (todavía no tienen su `<nombre>-video.mp4`): se marcan con su
+  // casilla y «Pasar a video» las convierte una detrás de otra; cada una aparece en «Mis videos».
+  const sinVideo = new Set(imagenes.filter((i) => !i.video).map((i) => i.ruta))
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
   const [pasando, setPasando] = useState(false)
   const [fallo, setFallo] = useState('')
-  const pasarTodas = async () => {
+  const seleccion = imagenes.filter((i) => marcadas.has(i.ruta) && sinVideo.has(i.ruta))
+  const marcar = (ruta: string, on: boolean) => setMarcadas((s) => {
+    const n = new Set(s)
+    if (on) n.add(ruta)
+    else n.delete(ruta)
+    return n
+  })
+  const marcarTodas = (on: boolean) => setMarcadas(on ? new Set(enForma.filter((i) => sinVideo.has(i.ruta)).map((i) => i.ruta)) : new Set())
+  const todas = enForma.filter((i) => sinVideo.has(i.ruta)).length > 0 && enForma.filter((i) => sinVideo.has(i.ruta)).every((i) => marcadas.has(i.ruta))
+  const pasarMarcadas = async () => {
     setPasando(true)
     setFallo('')
-    for (const i of sinVideo) {
+    for (const i of seleccion) {
       try {
         await api('/api/piezas/video', { ruta: i.ruta })
+        marcar(i.ruta, false)
       } catch (e) {
         setFallo(e instanceof Error ? e.message : 'No pude pasar una imagen a video.')
         break
@@ -62,26 +74,39 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
 
   const cuenta = datos ? `${imagenes.length === 1 ? '1 imagen' : `${imagenes.length} imágenes`}, de la más nueva a la más vieja.` : !error && 'Buscando las imágenes terminadas…'
   const acciones = imagenes.length > 0 && (
-    <div className="mis-formas" role="group" aria-label="Forma de la imagen">
-      <button className={`todas${forma === 'todas' ? ' on' : ''}`} aria-pressed={forma === 'todas'} title="Todas las formas" onClick={() => setForma('todas')}>
-        Todas
-      </button>
-      {(
-        [
-          ['vertical', 'Verticales', 'vertical', 'De pie, como un TikTok'],
-          ['horizontal', 'Horizontales', 'horizontal', 'Apaisadas, como YouTube']
-        ] as const
-      ).map(([f, nombre, icono, donde]) => (
-        <button key={f} className={forma === f ? 'on' : ''} aria-pressed={forma === f} title={`${nombre} · ${donde}`} onClick={() => setForma(f)}>
-          <Icono de={icono} />
+    <>
+      <div className="mis-formas" role="group" aria-label="Forma de la imagen">
+        <button className={`todas${forma === 'todas' ? ' on' : ''}`} aria-pressed={forma === 'todas'} title="Todas las formas" onClick={() => setForma('todas')}>
+          Todas
         </button>
-      ))}
-      {sinVideo.length > 0 && (
-        <button className="mis-ritmo" disabled={pasando} title="Cada imagen se vuelve un video de 6 s con acercamiento suave, y aparece en «Mis videos» para programarla en tus redes" onClick={() => void pasarTodas()}>
-          <Icono de="video" /> {pasando ? 'Pasando a video…' : `Pasar a video (${sinVideo.length})`}
-        </button>
+        {(
+          [
+            ['vertical', 'Verticales', 'vertical', 'De pie, como un TikTok'],
+            ['horizontal', 'Horizontales', 'horizontal', 'Apaisadas, como YouTube']
+          ] as const
+        ).map(([f, nombre, icono, donde]) => (
+          <button key={f} className={forma === f ? 'on' : ''} aria-pressed={forma === f} title={`${nombre} · ${donde}`} onClick={() => setForma(f)}>
+            <Icono de={icono} />
+          </button>
+        ))}
+      </div>
+      {sinVideo.size > 0 && (
+        <div className="mis-pasar">
+          <label className="mis-todas" title="Marcar todas las que se ven">
+            <input type="checkbox" checked={todas} onChange={(e) => marcarTodas(e.target.checked)} />
+            Todas
+          </label>
+          <button
+            className={`mis-ritmo${seleccion.length ? ' on' : ''}`}
+            disabled={pasando || !seleccion.length}
+            title="Cada una se vuelve un video de 6 s con acercamiento suave, y aparece en «Mis videos» para programarla en tus redes"
+            onClick={() => void pasarMarcadas()}
+          >
+            <Icono de="video" /> {pasando ? 'Pasando a video…' : `Pasar a video (${seleccion.length})`}
+          </button>
+        </div>
       )}
-    </div>
+    </>
   )
   const contenido = (
     <>
@@ -96,6 +121,8 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
               orientacion={orientadaDe(i)}
               onMedir={(o) => setOrientadas((t) => (t[i.ruta] === o ? t : { ...t, [i.ruta]: o }))}
               onVer={() => setViendo(i.ruta)}
+              marcada={marcadas.has(i.ruta)}
+              onMarcar={(on) => marcar(i.ruta, on)}
             />
           )}
         </Rejilla>
@@ -133,7 +160,7 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
  * escrita encima. Un clic abre su ficha (`onVer`); su ✕ la manda a la Papelera. `onMedir` le dice a la galería su
  * orientación.
  */
-function ImagenDe({ imagen, orientacion: orientada, onMedir, onVer }: { imagen: ImagenHecha; orientacion?: 'vertical' | 'horizontal' | 'cuadrada'; onMedir(o: 'vertical' | 'horizontal' | 'cuadrada'): void; onVer(): void }) {
+function ImagenDe({ imagen, orientacion: orientada, onMedir, onVer, marcada, onMarcar }: { imagen: ImagenHecha; orientacion?: 'vertical' | 'horizontal' | 'cuadrada'; onMedir(o: 'vertical' | 'horizontal' | 'cuadrada'): void; onVer(): void; marcada: boolean; onMarcar(on: boolean): void }) {
   const [borrar, setBorrar] = useState(false)
   // La proporción real, si el servidor ya la midió: el marco nace del tamaño justo, sin el salto de medirla al cargar.
   const [tam, setTam] = useState<{ w: number; h: number } | undefined>(
@@ -142,6 +169,17 @@ function ImagenDe({ imagen, orientacion: orientada, onMedir, onVer }: { imagen: 
   const src = `/api/piezas/archivo?ruta=${encodeURIComponent(imagen.ruta)}&t=${Math.round(imagen.t)}`
   return (
     <div className="pieza-card">
+      {!imagen.video && (
+        <input
+          type="checkbox"
+          className="pieza-check"
+          checked={marcada}
+          title="Pasarla a video para las redes"
+          aria-label={`Pasar «${imagen.titulo}» a video`}
+          onChange={(e) => onMarcar(e.target.checked)}
+          onClick={(e) => e.stopPropagation()}
+        />
+      )}
       <button className="pieza-borrar" title="Borrar esta imagen" onClick={() => setBorrar(true)}>
         ✕
       </button>

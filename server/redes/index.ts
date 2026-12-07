@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { rm } from 'node:fs/promises'
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { promisify } from 'node:util'
 import type { BrowserContext, Page } from 'playwright-core'
 import { huecos, RITMO_VERTICAL, tocaElDia, validarRitmo } from '../../shared/ritmo.ts'
@@ -526,9 +526,14 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       if (contexto.length > 30000) break
       contexto += `\n\n===== ${f} =====\n${readFileSync(join(carpeta, f), 'utf8').slice(0, 15000)}`
     }
+    // Un `<nombre>-video.mp4` es una imagen pasada a video para las redes (`server/video-de-imagen.ts`): su texto habla
+    // de lo que dice la imagen, no del movimiento.
+    const deImagen = /-video\.mp4$/i.test(basename(ruta)) ? basename(ruta).replace(/-video\.mp4$/i, '') : undefined
     const prompt = [
       `Escribe la descripción de un video vertical para redes (TikTok, Shorts, Reels), en español de México, para el canal del usuario.`,
-      `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`, del estilo «${card.title}». Abajo van los archivos de su carpeta.`,
+      deImagen
+        ? `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`: un video corto hecho de una sola imagen (\`${deImagen}.png\`, o la que esté en su carpeta con ese nombre), del estilo «${card.title}». Abajo van los archivos de su carpeta: el \`encargo.md\` dice qué se pidió y el \`lista.json\`, el prompt de cada imagen. La descripción habla de lo que dice la imagen, no del movimiento.`
+        : `El video es \`${relative(carpeta, ruta).replaceAll('\\', '/')}\`, del estilo «${card.title}». Abajo van los archivos de su carpeta.`,
       `Si es uno de varios cortes de un episodio (por ejemplo \`out/redes/2-algo.mp4\`), habla solo de ese corte; \`out/el-diff-final.mp4\` (o \`out/redes/0-completo.mp4\`, en los de antes) es el episodio entero.`,
       ``,
       `- Una o dos frases cortas (menos de 200 caracteres) con el planteamiento y su giro completos, sin guardarte el giro para el video (en una noticia: quién prometió o hizo qué, y cómo le salió al revés). No inventes nada que no esté en los archivos.`,

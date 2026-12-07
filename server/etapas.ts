@@ -11,6 +11,7 @@ import { motorDe, servirMotor, servirOnda } from './motor.ts'
 import { rutaPythonHermit } from './requisitos.ts'
 import { carpetaSkill, SKILLS } from './skills.ts'
 import { tamImagen } from './tamano-imagen.ts'
+import { imagenAVideo, imagenDe, videoListo } from './video-de-imagen.ts'
 import type { Sessions } from './sessions.ts'
 import { anotar } from './telemetria.ts'
 
@@ -297,6 +298,17 @@ export async function piezasApi(
     if ((await aLaPapelera([ruta])).length) return json(res, 409, { error: 'Windows no lo dejó mover a la Papelera: puede que otro programa lo tenga abierto.' })
     return json(res, 200, { ok: true })
   }
+  // «Pasar a video» en «Mis imágenes»: la imagen se convierte en `<nombre>-video.mp4` (6 s, acercamiento suave), que
+  // entra en «Mis videos» y se programa en las redes como cualquier video. Se rehace si ya había uno.
+  if (url.pathname === '/api/piezas/video' && req.method === 'POST') {
+    const { ruta = '' } = await cuerpo<{ ruta?: string }>(req)
+    if (!imagenPieza(cards, sessions, ruta)) return json(res, 404, { error: 'Esa imagen ya no está.' })
+    try {
+      return json(res, 200, { ok: true, video: await imagenAVideo(ruta) })
+    } catch (err) {
+      return json(res, 500, { error: `No pude pasar la imagen a video: ${err instanceof Error ? err.message : String(err)}` })
+    }
+  }
   const m = /^\/api\/cards\/([\w-]+)\/videos$/.exec(url.pathname)
   if (!m || req.method !== 'GET') return false
   const card = cards.find((c) => c.id === m[1])
@@ -311,7 +323,11 @@ export async function piezasApi(
 const LISTAS: Partial<Record<Produce, (card: Card, sessions: Sessions) => Pieza[]>> = {
   video: (card, sessions) => videosDe(card, sessions).map((v) => ({ ...v, tipo: 'video' })),
   articulo: (card, sessions) => articulosDe(card, sessions).map((a) => ({ ...a, tipo: 'articulo' })),
-  imagen: (card, sessions) => imagenesDe(card, sessions).map((i) => ({ ...i, tipo: 'imagen' })),
+  imagen: (card, sessions) => [
+    ...imagenesDe(card, sessions).map((i) => ({ ...i, tipo: 'imagen' as const })),
+    // Sus videos para las redes (`<nombre>-video.mp4`): piezas de video, para «Mis videos» y sus marcas.
+    ...videosDe(card, sessions).map((v) => ({ ...v, tipo: 'video' as const }))
+  ],
   presentacion: (card, sessions) => presentacionesDe(card, sessions).map((p) => ({ ...p, tipo: 'presentacion' }))
 }
 
@@ -381,6 +397,32 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
       })
     }
   }
+  // Las imágenes pasadas a video para las redes (`<nombre>-video.mp4`, `server/video-de-imagen.ts`): se publican y se
+  // programan como videos, con su imagen de portada. Si la imagen se regeneró después, el video es de la versión vieja
+  // y no cuenta hasta volver a pasarlo; si ya no está, el video queda como pieza propia.
+  if (card.produce === 'imagen')
+    for (const folder of carpetasDe(card)) {
+      const hilo = hilos.get(folder)
+      for (const a of files(folder, '*-video.mp4')) {
+        const file = join(folder, a.ruta)
+        const imagen = imagenDe(file)
+        if (imagen && (statSync(imagen, { throwIfNoEntry: false })?.mtimeMs ?? 0) > a.t) continue
+        const h = huella(file)
+        if (!h || vistos.has(h)) continue
+        vistos.add(h)
+        videos.push({
+          src: `/api/piezas/archivo?ruta=${encodeURIComponent(file)}&t=${Math.round(a.t)}`,
+          titulo: hilo?.title ?? basename(file, extname(file)).replace(/-video$/i, ''),
+          archivo: a.ruta,
+          ruta: file,
+          t: a.t,
+          sessionId: hilo?.id,
+          cardId: card.id,
+          vertical: esVertical(file, a.t),
+          portada: imagen ?? undefined
+        })
+      }
+    }
   return videos.sort((a, b) => b.t - a.t)
 }
 
@@ -514,7 +556,8 @@ export function imagenesDe(card: Card, sessions: Sessions): ImagenHecha[] {
         cardId: card.id,
         ancho: tam?.ancho,
         alto: tam?.alto,
-        prompt: prompts.get(basename(a.ruta))
+        prompt: prompts.get(basename(a.ruta)),
+        video: videoListo(ruta)
       })
     }
   }

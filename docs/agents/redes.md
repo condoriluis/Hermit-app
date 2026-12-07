@@ -30,6 +30,11 @@ quita de la red.
   de YouTube, `/api/youtube/ritmo`). Cambiarlo no mueve lo ya programado: eso es `POST /api/redes/reacomodar`, que solo
   se hace si el usuario lo pide. Mueve lo de la cola y lo de Instagram (otra vez a la nube con su `ref`, sin subir el
   video); lo que ya está en TikTok se queda a su hora.
+- Las imágenes también se publican: «Pasar a video» en «Mis imágenes» (o `POST /api/piezas/video`) las vuelve
+  `<nombre>-video.mp4` junto a ellas —6 s, acercamiento suave, `server/video-de-imagen.ts`— y ese mp4 es una pieza de
+  video de la card `imagenes`: aparece en «Mis videos», con sus marcas y el mismo «Revisar y programar» (el texto lo
+  escribe el agente leyendo el `encargo.md` y el `lista.json` de su carpeta). Si la imagen se regenera, el video viejo no
+  cuenta hasta volver a pasarlo; si la imagen se borra, el video queda como pieza propia.
 - Una hora fuera del ritmo (p. ej. hoy a las 17:00) no tiene API: `quitar` la que aún está en `cola`, parar el servidor,
   poner en `data/redes/redes.json` su `estado: "cola"` y su `cuando`, y arrancarlo otra vez; la sube con esa hora.
 - La API está en `http://127.0.0.1:$PORT`. El puerto de la copia en que trabajas está en `$PORT`, y no siempre es 4848.

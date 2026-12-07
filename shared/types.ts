@@ -127,6 +127,8 @@ export interface ImagenHecha {
   alto?: number
   /** El prompt con que la generó su skill (del `lista.json` de su carpeta), para la ficha de «Mis imágenes». */
   prompt?: string
+  /** Su video para las redes (`<nombre>-video.mp4`, junto a ella), si ya se pasó: aparece en «Mis videos». */
+  video?: string
 }
 
 /**

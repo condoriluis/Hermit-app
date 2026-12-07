@@ -39,6 +39,24 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
     const j = (indice + paso + enForma.length) % enForma.length
     if (enForma[j]) setViendo(enForma[j].ruta)
   }
+  // Las que aún no tienen su video para las redes (`<nombre>-video.mp4`): se pasan todas de una vez, una detrás de otra.
+  const sinVideo = imagenes.filter((i) => !i.video)
+  const [pasando, setPasando] = useState(false)
+  const [fallo, setFallo] = useState('')
+  const pasarTodas = async () => {
+    setPasando(true)
+    setFallo('')
+    for (const i of sinVideo) {
+      try {
+        await api('/api/piezas/video', { ruta: i.ruta })
+      } catch (e) {
+        setFallo(e instanceof Error ? e.message : 'No pude pasar una imagen a video.')
+        break
+      }
+    }
+    setPasando(false)
+    dispatchEvent(new Event('hermit-videos'))
+  }
   // Incrustada en el estudio (`ocultarVacia`): sin imágenes ni error, no ocupa sitio; con error sí se ve.
   if (ocultarVacia && !error && (!datos || imagenes.length === 0)) return null
 
@@ -58,11 +76,17 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
           <Icono de={icono} />
         </button>
       ))}
+      {sinVideo.length > 0 && (
+        <button className="mis-ritmo" disabled={pasando} title="Cada imagen se vuelve un video de 6 s con acercamiento suave, y aparece en «Mis videos» para programarla en tus redes" onClick={() => void pasarTodas()}>
+          <Icono de="video" /> {pasando ? 'Pasando a video…' : `Pasar a video (${sinVideo.length})`}
+        </button>
+      )}
     </div>
   )
   const contenido = (
     <>
       {error && <p className="bad small">{error}</p>}
+      {fallo && <p className="bad small">{fallo}</p>}
       {!datos ? null : enForma.length ? (
         <Rejilla key={forma} items={enForma}>
           {(i) => (
@@ -166,6 +190,11 @@ function ImagenDe({ imagen, orientacion: orientada, onMedir, onVer }: { imagen: 
 function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: ImagenHecha; total: number; cards: Card[]; onCerrar(): void; onPaso(paso: number): void }) {
   const [copiado, setCopiado] = useState(false)
   const [copiadoPrompt, setCopiadoPrompt] = useState(false)
+  // Su video para las redes: el que ya tenía al abrir la ficha, o el que acaba de salir al pasarlo.
+  const [hecho, setHecho] = useState<string>()
+  const [pasando, setPasando] = useState(false)
+  const [fallo, setFallo] = useState('')
+  const video = imagen.video ?? hecho
   const dialogo = useRef<HTMLDivElement>(null)
   const estilo = cards.find((c) => c.id === imagen.cardId)?.title
   const tamano = imagen.ancho && imagen.alto ? `${imagen.ancho} × ${imagen.alto} px` : '—'
@@ -212,6 +241,21 @@ function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: Image
   }
   const copiar = () => navigator.clipboard.writeText(imagen.ruta).then(() => setCopiado(true), () => {})
   const copiarPrompt = () => (imagen.prompt ? navigator.clipboard.writeText(imagen.prompt).then(() => setCopiadoPrompt(true), () => {}) : undefined)
+  // La imagen se vuelve un video de 6 s con acercamiento suave (`<nombre>-video.mp4`): entra en «Mis videos» y se
+  // programa en las redes como cualquier video, con su texto y hashtags.
+  const pasarAVideo = async () => {
+    setPasando(true)
+    setFallo('')
+    try {
+      const r = await api<{ video: string }>('/api/piezas/video', { ruta: imagen.ruta })
+      setHecho(r.video)
+      dispatchEvent(new Event('hermit-videos'))
+    } catch (e) {
+      setFallo(e instanceof Error ? e.message : 'No pude pasar la imagen a video.')
+    } finally {
+      setPasando(false)
+    }
+  }
   // Solo cierra un clic que empezó y acabó en el velo: soltar fuera una selección de texto no la cierra.
   const desdeElVelo = useRef(false)
 
@@ -267,6 +311,25 @@ function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: Image
             )}
           </dl>
           <div className="pieza-dialogo-acciones">
+            {video ? (
+              <button
+                className="pieza-accion principal"
+                title="Se programa en TikTok e Instagram desde «Mis videos», con su texto y hashtags"
+                onClick={() => {
+                  location.hash = '/mis-videos/imagenes'
+                  onCerrar()
+                }}
+              >
+                <Icono de="video" />
+                Ver su video en Mis videos
+              </button>
+            ) : (
+              <button className="pieza-accion" disabled={pasando} title="Un video de 6 s con acercamiento suave: aparece en «Mis videos» para programarlo en tus redes" onClick={() => void pasarAVideo()}>
+                <Icono de="video" />
+                {pasando ? 'Pasando a video…' : 'Pasar a video para redes'}
+              </button>
+            )}
+            {fallo && <p className="bad small">{fallo}</p>}
             <button className="pieza-accion" onClick={copiar}>
               <Icono de={copiado ? 'palomita' : 'copiar'} />
               {copiado ? 'Copiada' : 'Copiar ruta'}

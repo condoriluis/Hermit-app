@@ -118,7 +118,7 @@ async function cerrarAvisos(page: Page) {
       (await page.getByText('nuevas funciones de edición').isVisible().catch(() => false))
     if (!abierto) return
     // El diálogo va encima y al final del DOM: el último botón que coincida es el suyo, no uno de la página.
-    const cerrar = page.getByRole('button', { name: /ahora no|entendido|entiendo|cerrar/i }).last()
+    const cerrar = page.getByRole('button', { name: /ahora no|cancelar|entendido|entiendo|cerrar/i }).last()
     if (await cerrar.isVisible().catch(() => false)) await cerrar.click({ timeout: 5000 }).catch(() => {})
     else await page.keyboard.press('Escape')
     await page.waitForTimeout(600)

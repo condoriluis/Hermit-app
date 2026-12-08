@@ -1,0 +1,51 @@
+{
+  "maquina": "taladro",
+  "tema": "taller",
+  "compases": 16,
+  "gancho": {
+    "titulo": ["HOW DOES A", "DRILL", "WORK?"],
+    "sub": "15,360 RPM: FASTER THAN F1",
+    "apunta": "THE MOTOR: 15,360 RPM"
+  },
+  "capitulos": [
+    {
+      "n": 1,
+      "pregunta": "WHAT SPINS IT?",
+      "respuesta": "COILS PULL A MAGNET",
+      "etiquetas": [
+        {"texto": "COPPER COIL", "ancla": "bobina", "en": 1},
+        {"texto": "MAGNET N", "ancla": "magN", "en": 2},
+        {"texto": "MAGNET S", "ancla": "magS", "en": 3}
+      ]
+    },
+    {
+      "n": 2,
+      "pregunta": "WHY GEARS?",
+      "respuesta": "16X STRONGER",
+      "etiquetas": [
+        {"texto": "SUN GEAR", "ancla": "engranajeSol", "en": 1},
+        {"texto": "PLANET GEARS", "ancla": "planetas", "en": 2},
+        {"texto": "OUTPUT SHAFT", "ancla": "embrague", "en": 3}
+      ]
+    },
+    {
+      "n": 3,
+      "pregunta": "WHAT HOLDS THE BIT?",
+      "respuesta": "TIGHTER SPRING = MORE FORCE",
+      "etiquetas": [
+        {"texto": "CLUTCH RING", "ancla": "embrague", "en": 1},
+        {"texto": "CHUCK", "ancla": "portabrocas", "en": 2},
+        {"texto": "DRILL BIT", "ancla": "broca", "en": 3}
+      ]
+    }
+  ],
+  "juntos": {
+    "etiquetas": [
+      {"texto": "MOTOR", "ancla": "motor", "en": 0},
+      {"texto": "GEARBOX", "ancla": "planetas", "en": 1},
+      {"texto": "BATTERY", "ancla": "bateria", "en": 2}
+    ]
+  },
+  "pago": {"texto": "TOO TIGHT? IT SLIPS", "sticker": "BANG!"},
+  "cierre": {"lineas": ["256 TURNS", "A SECOND"]}
+}

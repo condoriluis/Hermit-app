@@ -212,6 +212,48 @@ export function caraTextura(cara: string, boca: string, extras: string[], tinte:
   return tex;
 }
 
+/**
+ * La cabeza entera: relleno #fbfbf9 con la medialuna de sombra del lado contrario a la luz de la escena
+ * (#d8d9e2 al 25 %) y un brillo pequeño del lado iluminado — la cabeza se pinta con la luz del set, no es
+ * un círculo blanco plano. `lado` es el lado en sombra según la receta de luz (−1 izquierda, +1 derecha).
+ */
+export function cabezaTextura(lado: 1 | -1, tinte: [number, number, number] = [1, 1, 1]): THREE.CanvasTexture {
+  const llave = `cabeza|${lado}|${tinte.join(",")}`;
+  const ya = cache.get(llave);
+  if (ya) return ya;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 256;
+  const ctx = cv.getContext("2d")!;
+  // base #fbfbf9
+  ctx.fillStyle = "#fbfbf9";
+  ctx.beginPath(); ctx.arc(128, 128, 126, 0, Math.PI * 2); ctx.fill();
+  // medialuna: gradiente radial corrido hacia el lado en sombra
+  const gx = 128 + lado * 62;
+  const g = ctx.createRadialGradient(gx, 118, 30, gx, 128, 170);
+  g.addColorStop(0, "rgba(216,217,226,0.55)");
+  g.addColorStop(0.55, "rgba(216,217,226,0.28)");
+  g.addColorStop(1, "rgba(216,217,226,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(128, 128, 126, 0, Math.PI * 2); ctx.fill();
+  // brillo del lado iluminado
+  const hx = 128 - lado * 52;
+  const hl = ctx.createRadialGradient(hx, 96, 4, hx, 96, 60);
+  hl.addColorStop(0, "rgba(255,255,255,0.85)");
+  hl.addColorStop(1, "rgba(255,255,255,0)");
+  ctx.fillStyle = hl;
+  ctx.beginPath(); ctx.arc(128, 128, 126, 0, Math.PI * 2); ctx.fill();
+  // borde de tinta muy suave, como el resto del personaje
+  ctx.strokeStyle = tintaTinteada(tinte);
+  ctx.lineWidth = 7;
+  ctx.beginPath(); ctx.arc(128, 128, 121, 0, Math.PI * 2); ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  cache.set(llave, tex);
+  return tex;
+}
+
 /** Pelo del personaje: se dibuja en un canvas transparente encima de la cabeza. */
 export function peloTextura(tipo: string, tinte: [number, number, number]): THREE.CanvasTexture {
   const llave = `pelo|${tipo}|${tinte.join(",")}`;

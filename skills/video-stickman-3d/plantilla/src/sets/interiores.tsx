@@ -2,7 +2,7 @@
 // ventana u opening, atrezo fijo y lámparas prácticas (punto de luz + material emisivo).
 import { useMemo } from "react";
 import * as THREE from "three";
-import { Mallas, c, ci, es, pl, type Parte } from "../mundo/mallas";
+import { Mallas, c, ci, es, pl, to, type Parte } from "../mundo/mallas";
 import type { PinturaOpts } from "../materiales/pintado";
 import type { SetProps } from "./index";
 
@@ -50,6 +50,31 @@ export function LamparaTecho({ pos = [0, 3.1, 0] as [number, number, number], co
     <group position={pos}>
       <Mallas partes={[ci(0, 0.15, 0, 0.012, 0.012, 0.3, "#2a2a2a"), es(0, -0.05, 0, 0.2, color, { emisivo: color, emisInt: 1.5, escala: [1, 0.7, 1] })]} />
       <pointLight color={color} intensity={intensidad} distance={7} decay={2} position={[0, -0.3, 0]} />
+    </group>
+  );
+}
+
+/**
+ * El rayo de luz que entra por la ventana: un cono aditivo que va del hueco al piso, como los haces
+ * volumétricos de la referencia. `desde` es el centro de la ventana, `hacia` donde cae en el suelo.
+ */
+export function RayoVentana({ desde = [0, 1.75, -2.52] as [number, number, number], hacia = [0, 0, -0.7] as [number, number, number], color = "#fff2d8", opacidad = 0.1 }: {
+  desde?: [number, number, number]; hacia?: [number, number, number]; color?: string; opacidad?: number;
+}) {
+  const { pos, quat, alto } = useMemo(() => {
+    const a = new THREE.Vector3(...desde);
+    const b = new THREE.Vector3(...hacia);
+    const dir = a.clone().sub(b).normalize(); // del piso hacia la ventana: el eje +y del cono
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const medio = a.clone().add(b).multiplyScalar(0.5);
+    return { pos: medio.toArray() as [number, number, number], quat: q, alto: a.distanceTo(b) };
+  }, [desde.join(","), hacia.join(",")]);
+  return (
+    <group position={pos} quaternion={quat}>
+      <mesh renderOrder={5}>
+        <coneGeometry args={[1.05, alto, 20, 1, true]} />
+        <meshBasicMaterial color={color} transparent opacity={opacidad} blending={THREE.AdditiveBlending} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
     </group>
   );
 }
@@ -121,6 +146,7 @@ export function Bano({ opts }: SetProps) {
       <group position={[-2.6, 1.3, -2.55]}>
         <Mallas partes={[c(0, 0, 0, "#7ab8d8", { escala: [0.5, 0.7, 0.03] }), c(0, -0.4, 0.01, "#7ab8d8", { escala: [0.44, 0.1, 0.03] })]} />
       </group>
+      <RayoVentana />
       <LamparaTecho pos={[0, 3.15, 0.4]} color="#fff2dd" intensidad={0.9} />
     </group>
   );
@@ -160,6 +186,7 @@ export function Celda({ opts }: SetProps) {
         es(2.9, 2.5, -2.2, 0.06, "#c84040"),
       ]} />
       <Foco pos={[0.4, 3.0, 1.2]} objetivo={[0, 0.9, -0.5]} />
+      <RayoVentana desde={[0, 1.7, -2.52]} hacia={[0, 0, -0.9]} opacidad={0.07} />
       {/* rendija de luz bajo la puerta, a la derecha */}
       <Mallas partes={[pl(2.4, 0.06, -1.2, 0.9, 0.05, "#ffe9b8", { emisivo: "#ffe9b8", emisInt: 1.8 })]} />
     </group>
@@ -205,7 +232,26 @@ export function Sala({ opts }: SetProps) {
         // puerta a la derecha
         c(2.9, 1.05, -2.5, "#6a4a38", { escala: [0.95, 2.1, 0.08], pintura: { base: "#6a4a38", patron: "madera", textura: 0.6 } }),
         es(3.2, 1.0, -2.45, 0.045, "#d8b84a", { metal: 0.7, rough: 0.3 }),
+        // reloj de pared
+        to(-1.6, 2.45, -2.56, 0.22, 0.03, "#f0ece2"),
+        c(-1.6, 2.45, -2.53, "#2a2620", { escala: [0.02, 0.14, 0.01], rot: [0, 0, -0.5] }),
+        c(-1.6, 2.45, -2.53, "#2a2620", { escala: [0.1, 0.02, 0.01], rot: [0, 0, 0.9] }),
+        // papeles sobre el escritorio
+        pl(-1.35, 0.775, -1.85, 0.3, 0.22, "#f2efe8", { rot: [-Math.PI / 2, 0, 0.3] }),
+        pl(-1.75, 0.775, -1.95, 0.26, 0.2, "#e8e2d4", { rot: [-Math.PI / 2, 0, -0.2] }),
+        // taza junto al teclado
+        ci(-1.05, 0.86, -1.75, 0.05, 0.045, 0.12, "#c84040"),
+        // cables que bajan del monitor
+        ci(-1.15, 1.0, -2.1, 0.015, 0.015, 0.5, "#22262c", { rot: [0.1, 0, 0.15] }),
+        // cuadro de aviso junto a la puerta
+        pl(1.6, 2.0, -2.57, 0.55, 0.4, "#d8b84a"),
+        // alfombra bajo la zona de estar
+        es(0.4, 0.012, 0.6, 1.0, "#a85848", { escala: [1.3, 0.02, 0.8], rough: 0.95 }),
+        // ventilación de techo
+        c(1.4, 3.32, -0.8, "#d8d4c8", { escala: [0.7, 0.04, 0.7] }),
+        c(1.4, 3.3, -0.8, "#9a968c", { escala: [0.6, 0.03, 0.6] }),
       ]} />
+      <RayoVentana desde={[0, 1.7, -2.52]} hacia={[0.3, 0, -0.6]} />
       <LamparaTecho pos={[0, 3.15, -0.5]} color="#fff2dd" intensidad={1.0} />
       <LamparaTecho pos={[0, 3.15, 1.5]} color="#fff2dd" intensidad={0.8} />
     </group>

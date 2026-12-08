@@ -7,7 +7,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import type { ActorPlan } from "../director/plan";
 import { mezclaPose, copiaParams, poseDe, type PoseParams } from "./poses";
-import { caraTextura, peloTextura, cuerpoTextura, tintaTinteada } from "./caras";
+import { caraTextura, cabezaTextura, peloTextura, cuerpoTextura, tintaTinteada } from "./caras";
 import { Trazo } from "./trazos";
 import { useLuz } from "../luces";
 import { TINTA, HUESO } from "../tema";
@@ -66,6 +66,23 @@ function texturaSombra(): THREE.CanvasTexture {
   ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
   sombraCv = new THREE.CanvasTexture(cv);
   return sombraCv;
+}
+
+/** Sombra de contacto en el suelo: mancha oscura suave y ancha bajo los pies (los personajes son planos,
+ *  no proyectan sombra de verdad; esta los apoya en el mundo como en la referencia). */
+let sombraSueloCv: THREE.CanvasTexture | null = null;
+function texturaSombraSuelo(): THREE.CanvasTexture {
+  if (sombraSueloCv) return sombraSueloCv;
+  const cv = document.createElement("canvas");
+  cv.width = cv.height = 128;
+  const ctx = cv.getContext("2d")!;
+  const g = ctx.createRadialGradient(64, 70, 6, 64, 64, 60);
+  g.addColorStop(0, "rgba(15,12,10,0.5)");
+  g.addColorStop(0.55, "rgba(15,12,10,0.28)");
+  g.addColorStop(1, "rgba(15,12,10,0)");
+  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+  sombraSueloCv = new THREE.CanvasTexture(cv);
+  return sombraSueloCv;
 }
 
 /** Semilla estable por id de actor, para parpadeos y fase de respiración. */
@@ -174,6 +191,14 @@ export function Personaje({ a }: { a: ActorPlan }) {
 
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: colorTinta }), [colorTinta]);
   const pielMat = useMemo(() => new THREE.MeshBasicMaterial({ color: colorHueso }), [colorHueso]);
+  const cabezaMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ map: cabezaTextura(luz.sombraLado, tinte), transparent: true }),
+    [luz.sombraLado, tinte.join(",")]
+  );
+  const sombraSueloMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ map: texturaSombraSuelo(), transparent: true, depthWrite: false }),
+    []
+  );
   const cuerpoMat = useMemo(() => new THREE.MeshBasicMaterial({ color: colorCuerpo }), [colorCuerpo]);
   const detalleMat = useMemo(
     () => new THREE.MeshBasicMaterial({ map: cuerpoTex, transparent: true, depthWrite: false }),
@@ -208,6 +233,10 @@ export function Personaje({ a }: { a: ActorPlan }) {
 
   return (
     <group position={pos}>
+      {/* sombra de contacto en el piso, bajo los pies */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0.05]} material={sombraSueloMat}>
+        <planeGeometry args={[0.95, 0.6]} />
+      </mesh>
       <group ref={bill}>
         <group scale={[ESCALA_H * a.escala, ESCALA_H * a.escala * squash, ESCALA_H * a.escala]}>
           <group position={[params.cx, CUERPO_Y + params.cy, 0]} rotation={[0, 0, params.ct]}>
@@ -250,7 +279,7 @@ export function Personaje({ a }: { a: ActorPlan }) {
                   <circleGeometry args={[0.5, 28]} />
                 </mesh>
               </group>
-              <mesh material={pielMat} scale={[1, 0.93, 1]}>
+              <mesh material={cabezaMat} scale={[1, 0.93, 1]}>
                 <circleGeometry args={[0.5, 28]} />
               </mesh>
               {/* pelo */}

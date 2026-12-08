@@ -42,7 +42,9 @@ export function Captions() {
           textAlign: "center",
           maxWidth: ANCHO * 0.86,
           lineHeight: 1.05,
-          textShadow: "0 3px 0 rgba(10,8,6,0.55), 0 0 18px rgba(0,0,0,0.45)",
+          // contorno negro del estilo: el texto blanco se lee sobre cualquier fondo pintado
+          WebkitTextStroke: `${Math.max(4, Math.round((ANCHO / 1080) * 9))}px #000`,
+          textShadow: "0 4px 0 rgba(0,0,0,0.45), 0 0 14px rgba(0,0,0,0.4)",
           letterSpacing: "0.5px",
           whiteSpace: "pre-wrap",
         }}

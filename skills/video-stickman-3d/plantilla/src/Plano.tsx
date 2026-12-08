@@ -6,7 +6,12 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useContextBridge } from "its-fine";
 import { ThreeCanvas } from "@remotion/three";
 import * as THREE from "three";
+import { EffectComposer } from "three/examples/jsm/postprocessing/EffectComposer.js";
+import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
+import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
+import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { useCurrentFrame } from "remotion";
+import { useEffect, useMemo } from "react";
 import type { Shot } from "./director/plan";
 import { ANCHO, ALTO } from "./tema";
 import { setDe } from "./sets";
@@ -42,6 +47,35 @@ function ConContexto({ children }: { children: React.ReactNode }) {
 
 const GRANO =
   "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23n)'/%3E%3C/svg%3E\")";
+
+/**
+ * El post del estilo: la escena pasa por un EffectComposer con bloom en las zonas emisivas (el `bloom` de la
+ * receta de luz) y el OutputPass que aplica el tono ACES y el color space. Sin esto las lámparas, las pantallas
+ * y los brillos quedan planos y el mundo pierde el pulido de la referencia. Prioridad 1: toma el render.
+ */
+function Post({ fuerza }: { fuerza: number }) {
+  const gl = useThree((s) => s.gl);
+  const scene = useThree((s) => s.scene);
+  const camera = useThree((s) => s.camera);
+  const size = useThree((s) => s.size);
+  const composer = useMemo(() => {
+    const c = new EffectComposer(gl);
+    c.addPass(new RenderPass(scene, camera));
+    c.addPass(new UnrealBloomPass(new THREE.Vector2(size.width, size.height), 0, 0.55, 0.82));
+    c.addPass(new OutputPass());
+    return c;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gl]);
+  useEffect(() => {
+    composer.setSize(size.width, size.height);
+    const bloom = composer.passes[1] as UnrealBloomPass;
+    bloom.strength = fuerza;
+  }, [composer, size, fuerza]);
+  useFrame(() => {
+    composer.render();
+  }, 1);
+  return null;
+}
 
 /** El grano de película del estilo: una baldosa de ruido que salta de sitio cada cuadro (determinista). */
 function Grano() {
@@ -123,6 +157,7 @@ export function Plano({ shot }: { shot: Shot }) {
               const C = FX[f];
               return C ? <C key={`${f}-${i}`} semilla={shot.t0 * 7 + i * 31} /> : null;
             })}
+            <Post fuerza={luz.bloom} />
           </ConContexto>
         </ThreeCanvas>
       </div>

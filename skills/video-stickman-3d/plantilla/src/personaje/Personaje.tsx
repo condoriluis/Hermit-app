@@ -7,7 +7,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useCurrentFrame, useVideoConfig } from "remotion";
 import type { ActorPlan } from "../director/plan";
 import { mezclaPose, copiaParams, poseDe, type PoseParams } from "./poses";
-import { caraTextura, cabezaTextura, peloTextura, cuerpoTextura, tintaTinteada } from "./caras";
+import { caraTextura, cabezaTextura, peloTextura, cuerpoTextura, cuerpoRellenoTextura, tintaTinteada } from "./caras";
 import { Trazo } from "./trazos";
 import { useLuz } from "../luces";
 import { TINTA, HUESO } from "../tema";
@@ -52,24 +52,7 @@ function formaCuerpo(tipo: string): THREE.Shape {
   return s;
 }
 
-/** Textura radial suave para la sombra de la cara (una sola, reutilizada). */
-let sombraCv: THREE.CanvasTexture | null = null;
-function texturaSombra(): THREE.CanvasTexture {
-  if (sombraCv) return sombraCv;
-  const cv = document.createElement("canvas");
-  cv.width = cv.height = 128;
-  const ctx = cv.getContext("2d")!;
-  const g = ctx.createRadialGradient(64, 64, 8, 64, 64, 62);
-  g.addColorStop(0, "rgba(20,28,48,0.55)");
-  g.addColorStop(0.6, "rgba(20,28,48,0.28)");
-  g.addColorStop(1, "rgba(20,28,48,0)");
-  ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-  sombraCv = new THREE.CanvasTexture(cv);
-  return sombraCv;
-}
-
-/** Sombra de contacto en el suelo: mancha oscura suave y ancha bajo los pies (los personajes son planos,
- *  no proyectan sombra de verdad; esta los apoya en el mundo como en la referencia). */
+/** Textura radial suave para la sombra de contacto en el suelo. */
 let sombraSueloCv: THREE.CanvasTexture | null = null;
 function texturaSombraSuelo(): THREE.CanvasTexture {
   if (sombraSueloCv) return sombraSueloCv;
@@ -187,7 +170,19 @@ export function Personaje({ a }: { a: ActorPlan }) {
   }, [tinte.join(",")]);
 
   const forma = useMemo(() => formaCuerpo(a.cuerpo), [a.cuerpo]);
-  const formaGeo = useMemo(() => new THREE.ShapeGeometry(forma, 24), [forma]);
+  const formaGeo = useMemo(() => {
+    // ShapeGeometry trae UVs = coordenadas de la forma; las normalizo a 0–1 para la textura de relleno.
+    const g = new THREE.ShapeGeometry(forma, 24);
+    g.computeBoundingBox();
+    const bb = g.boundingBox!;
+    const pos = g.attributes.position;
+    const uv = g.attributes.uv as THREE.BufferAttribute;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, (pos.getX(i) - bb.min.x) / (bb.max.x - bb.min.x), (pos.getY(i) - bb.min.y) / (bb.max.y - bb.min.y));
+    }
+    uv.needsUpdate = true;
+    return g;
+  }, [forma]);
 
   const inkMat = useMemo(() => new THREE.MeshBasicMaterial({ color: colorTinta }), [colorTinta]);
   const pielMat = useMemo(() => new THREE.MeshBasicMaterial({ color: colorHueso }), [colorHueso]);
@@ -199,7 +194,10 @@ export function Personaje({ a }: { a: ActorPlan }) {
     () => new THREE.MeshBasicMaterial({ map: texturaSombraSuelo(), transparent: true, depthWrite: false }),
     []
   );
-  const cuerpoMat = useMemo(() => new THREE.MeshBasicMaterial({ color: colorCuerpo }), [colorCuerpo]);
+  const cuerpoMat = useMemo(
+    () => new THREE.MeshBasicMaterial({ map: cuerpoRellenoTextura(luz.sombraLado, tinte), color: colorCuerpo }),
+    [colorCuerpo, luz.sombraLado, tinte.join(",")]
+  );
   const detalleMat = useMemo(
     () => new THREE.MeshBasicMaterial({ map: cuerpoTex, transparent: true, depthWrite: false }),
     [cuerpoTex]
@@ -211,10 +209,6 @@ export function Personaje({ a }: { a: ActorPlan }) {
   const peloMat = useMemo(
     () => new THREE.MeshBasicMaterial({ map: peloTex, transparent: true, depthWrite: false }),
     [peloTex]
-  );
-  const sombraMat = useMemo(
-    () => new THREE.MeshBasicMaterial({ map: texturaSombra(), transparent: true, depthWrite: false }),
-    []
   );
   const focoMat = useMemo(() => new THREE.MeshBasicMaterial({ color: "#ffd84a" }), []);
 
@@ -240,65 +234,61 @@ export function Personaje({ a }: { a: ActorPlan }) {
       <group ref={bill}>
         <group scale={[ESCALA_H * a.escala, ESCALA_H * a.escala * squash, ESCALA_H * a.escala]}>
           <group position={[params.cx, CUERPO_Y + params.cy, 0]} rotation={[0, 0, params.ct]}>
-            {/* sombra de la cara, del lado que dicta la luz */}
-            <mesh material={sombraMat} position={[luz.sombraLado * 0.24, cabezaY + 0.06, 0.012]}>
-              <planeGeometry args={[0.95, 0.95]} />
-            </mesh>
-
-            {/* cuatro miembros: cintas de tinta */}
-            <Trazo raiz={HOMBROS[0]} m={params.bL} ancho={0.085} material={inkMat} />
-            <Trazo raiz={HOMBROS[1]} m={params.bR} ancho={0.085} material={inkMat} />
-            <Trazo raiz={CADERAS[0]} m={params.pL} ancho={0.1} material={inkMat} />
-            <Trazo raiz={CADERAS[1]} m={params.pR} ancho={0.1} material={inkMat} />
+            {/* cuatro miembros: cintas de tinta (6–9 px en pantalla, no trazos de marcador) */}
+            <Trazo raiz={HOMBROS[0]} m={params.bL} ancho={0.024} material={inkMat} />
+            <Trazo raiz={HOMBROS[1]} m={params.bR} ancho={0.024} material={inkMat} />
+            <Trazo raiz={CADERAS[0]} m={params.pL} ancho={0.027} material={inkMat} />
+            <Trazo raiz={CADERAS[1]} m={params.pR} ancho={0.027} material={inkMat} />
 
             {/* manos y pies */}
             {([params.bL.fin, params.bR.fin] as [number, number][]).map((f, i) => (
-              <mesh key={"m" + i} material={inkMat} position={[f[0], f[1], 0.004]}>
-                <circleGeometry args={[0.068, 10]} />
+              <mesh key={"m" + i} material={inkMat} position={[f[0], f[1], 0.008]}>
+                <circleGeometry args={[0.06, 10]} />
               </mesh>
             ))}
             {([params.pL.fin, params.pR.fin] as [number, number][]).map((f, i) => (
-              <mesh key={"p" + i} material={inkMat} position={[f[0], f[1] + 0.02, 0.004]} scale={[1.25, 0.7, 1]}>
+              <mesh key={"p" + i} material={inkMat} position={[f[0], f[1] + 0.02, 0.008]} scale={[1.25, 0.7, 1]}>
                 <circleGeometry args={[0.08, 10]} />
               </mesh>
             ))}
 
             {/* cuerpo: relleno + borde de tinta + detalles */}
-            <group position={[0, 0, -0.012]} scale={1.075}>
+            <group position={[0, 0, -0.022]} scale={1.075}>
               <mesh geometry={formaGeo} material={inkMat} />
             </group>
             <mesh geometry={formaGeo} material={cuerpoMat} />
-            <mesh position={[0, 0.02, 0.022]} material={detalleMat}>
+            <mesh position={[0, 0.02, 0.034]} material={detalleMat}>
               <planeGeometry args={[1.02, 1.24]} />
             </mesh>
 
-            {/* cabeza */}
+            {/* cabeza: el squash es del cuerpo; la cabeza contraescala para no deformar la cara */}
             <group position={[params.hx, cabezaY, 0]} rotation={[0, 0, cabezaRot]}>
-              <group position={[0, 0, -0.014]} scale={1.08}>
+            <group scale={[1, 1 / squash, 1]}>
+              <group position={[0, 0, -0.024]} scale={1.08}>
                 <mesh material={pielMat}>
                   <circleGeometry args={[0.5, 28]} />
                 </mesh>
               </group>
-              <mesh material={cabezaMat} scale={[1, 0.93, 1]}>
+              <mesh material={cabezaMat} position={[0, 0, -0.01]} scale={[1, 0.93, 1]}>
                 <circleGeometry args={[0.5, 28]} />
               </mesh>
               {/* pelo */}
-              <mesh position={[0, 0.02, 0.016]} material={peloMat}>
+              <mesh position={[0, 0.02, 0.026]} material={peloMat}>
                 <planeGeometry args={[1.12, 1.12]} />
               </mesh>
               {/* cara */}
-              <mesh position={[0, 0.01, 0.03]} material={caraMat}>
+              <mesh position={[0, 0.01, 0.042]} material={caraMat}>
                 <planeGeometry args={[1.04, 1.0]} />
               </mesh>
-              {/* parpados */}
+              {/* parpados: cubren los ojos nuevos (y≈0,135 en unidades de cabeza) */}
               {([-1, 1] as const).map((s) => (
                 <mesh
                   key={"par" + s}
                   material={pielMat}
-                  position={[s * 0.163, 0.028, 0.036]}
+                  position={[s * 0.163, 0.135, 0.054]}
                   scale={[1, Math.max(0.02, parp * 1.6), 1]}
                 >
-                  <circleGeometry args={[0.1, 12]} />
+                  <circleGeometry args={[0.08, 12]} />
                 </mesh>
               ))}
               {/* am-polleta */}
@@ -332,6 +322,7 @@ export function Personaje({ a }: { a: ActorPlan }) {
                   <sphereGeometry args={[0.56, 20, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
                 </mesh>
               )}
+            </group>
             </group>
 
             {/* mochila, detrás del cuerpo */}

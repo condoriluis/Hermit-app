@@ -33,7 +33,7 @@ function punto(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, c
   ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
 }
 
-const OJOS = { x: 82, y: 242 };
+const OJOS = { x: 82, y: 190 };
 
 function ojos(ctx: CanvasRenderingContext2D, cara: string, ink: string) {
   const X = OJOS.x, Y = OJOS.y;
@@ -350,6 +350,35 @@ export function cuerpoTextura(extras: string[], tinte: [number, number, number])
     ctx.fillStyle = "#ffffff"; ctx.fillRect(-10, 92, 20, 24);
     ctx.strokeStyle = ink; ctx.lineWidth = 4; ctx.strokeRect(-10, 92, 20, 24);
   }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  cache.set(llave, tex);
+  return tex;
+}
+
+/**
+ * Relleno del cuerpo: degradado vertical (10 % más oscuro abajo) y medio tono según el lado de la luz,
+ * en grises casi blancos para que el color del outfit lo ponga el material. Se aplica sobre la forma.
+ */
+export function cuerpoRellenoTextura(ladoLuz: 1 | -1, tinte: [number, number, number]): THREE.CanvasTexture {
+  const llave = `relleno|${ladoLuz}|${tinte.join(",")}`;
+  const ya = cache.get(llave);
+  if (ya) return ya;
+  const cv = document.createElement("canvas");
+  cv.width = 256; cv.height = 320;
+  const ctx = cv.getContext("2d")!;
+  // vertical: claro arriba, 12 % más oscuro abajo
+  const v = ctx.createLinearGradient(0, 0, 0, 320);
+  v.addColorStop(0, "rgb(255,255,255)");
+  v.addColorStop(0.55, "rgb(250,250,250)");
+  v.addColorStop(1, "rgb(226,226,226)");
+  ctx.fillStyle = v; ctx.fillRect(0, 0, 256, 320);
+  // lateral: el lado de la luz un punto más claro, el contrario un punto más oscuro
+  const h = ctx.createLinearGradient(ladoLuz > 0 ? 0 : 256, 0, ladoLuz > 0 ? 256 : 0, 0);
+  h.addColorStop(0, ladoLuz > 0 ? "rgba(255,255,255,0.10)" : "rgba(30,30,30,0.10)");
+  h.addColorStop(0.5, "rgba(0,0,0,0)");
+  h.addColorStop(1, ladoLuz > 0 ? "rgba(30,30,30,0.10)" : "rgba(255,255,255,0.10)");
+  ctx.fillStyle = h; ctx.fillRect(0, 0, 256, 320);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.SRGBColorSpace;
   cache.set(llave, tex);

@@ -61,9 +61,13 @@ export function Video() {
     <AbsoluteFill style={{ background: "#000" }}>
       {/* el escenario: el tablero bajo la cámara, con la sacudida del sello encima */}
       <div style={{ position: "absolute", inset: 0, transform: `translate(${sacudida * Math.sin(frame * 2.1)}px, ${sacudida * Math.cos(frame * 1.7)}px)` }}>
-        <CamaraTablero vista={vista}>
+        {/* fondo: superficie + mapa, la capa más profunda */}
+        <CamaraTablero vista={vista} factor={1}>
           <Superficie />
           <Mapa mapa={PLAN.mapa} />
+        </CamaraTablero>
+        {/* frente: cartas, pins y cuerdas — elevadas sobre el tablero (paralaje) */}
+        <CamaraTablero vista={vista} factor={1.04}>
           {PLAN.cuerdas.map((c, i) => (
             <Cuerda key={i} c={c} f={frame} />
           ))}

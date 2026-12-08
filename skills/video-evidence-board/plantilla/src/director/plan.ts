@@ -16,6 +16,8 @@ export interface ItemPlan {
   id: string;
   tipo: "foto" | "memo" | "cita";
   pos: Pos;
+  /** Centro aproximado de la carta (para cámara, pins y cuerdas: `pos` es la esquina). */
+  centro: Pos;
   rot: number;
   /** Cuadro en que entra (cae al tablero). */
   entra: number;
@@ -37,6 +39,8 @@ export interface PinPlan {
   etiqueta?: string;
   entra: number;
   rot?: number;
+  /** "pieza" si cae sobre una carta (va en la capa elevada con las piezas); si no, sobre el tablero. */
+  capa: "tablero" | "pieza";
 }
 
 export interface CuerdaPlan {
@@ -160,7 +164,7 @@ function puntoDeHacia(
 ): Pos {
   if (typeof hacia === "string") {
     const it = items.get(hacia);
-    if (it) return it.pos;
+    if (it) return it.centro;
     const pi = pines.get(hacia);
     if (pi) return pi.pos;
     const mp = puntosMapa.get(hacia);
@@ -205,13 +209,18 @@ export function plan(): Plan {
   const puntosMapa = new Map(mapa.puntos.map((p) => [p.id, p.pos]));
 
   const items = new Map<string, ItemPlan>();
+  // Mitad del tamaño de cada carta (ancho y alto aprox. en coords del tablero), para el centro.
+  const MITAD: Record<ItemPlan["tipo"], Pos> = { foto: [416, 300], memo: [460, 150], cita: [420, 140] };
   (datos.items ?? []).forEach((it, i) => {
     const id = str(it.id, `item${i}`);
     const tipo = TIPOS_ITEM.has(str(it.tipo)) ? (str(it.tipo) as ItemPlan["tipo"]) : "memo";
+    const pos = pos2(it.pos, [TABLERO_ANCHO / 2 + (i - 2) * 700, TABLERO_ALTO / 2 + (i % 2) * 500]);
+    const [mw, mh] = MITAD[tipo];
     items.set(id, {
       id,
       tipo,
-      pos: pos2(it.pos, [TABLERO_ANCHO / 2 + (i - 2) * 700, TABLERO_ALTO / 2 + (i % 2) * 500]),
+      pos,
+      centro: [pos[0] + mw, pos[1] + mh],
       rot: num(it.rot, 0),
       entra: -1,
       src: typeof it.src === "string" ? it.src : undefined,
@@ -270,14 +279,20 @@ export function plan(): Plan {
       }
       case "pin": {
         const id = str(m.item);
-        // El pin cae sobre un punto del mapa o sobre una pieza ya puesta.
+        // El pin cae sobre un punto del mapa o sobre una pieza ya puesta (en la pieza va arriba,
+        // donde la carta dibuja su propio pivote; en el mapa, directo sobre el punto).
         let pos: Pos | null = null;
+        let capa: PinPlan["capa"] = "tablero";
         const mp = mapa.puntos.find((p) => p.id === id);
+        const pieza = items.get(id);
         if (mp) pos = mp.pos;
-        else if (items.has(id)) pos = items.get(id)!.pos;
+        else if (pieza) {
+          pos = [pieza.centro[0], pieza.pos[1] - 14];
+          capa = "pieza";
+        }
         if (pos) {
           const rot = num(m.rot, (id.charCodeAt(0) % 5) - 2);
-          pines.set(id, { id, pos, etiqueta: typeof m.etiqueta === "string" ? m.etiqueta : undefined, entra: f, rot });
+          pines.set(id, { id, pos, etiqueta: typeof m.etiqueta === "string" ? m.etiqueta : undefined, entra: f, rot, capa });
           empuja("pin", f, { item: id });
         }
         break;
@@ -288,7 +303,7 @@ export function plan(): Plan {
           const mp = mapa.puntos.find((p) => p.id === s);
           if (mp) return mp.pos;
           const it = items.get(s);
-          if (it) return it.pos;
+          if (it) return it.centro;
           const pi = pines.get(s);
           if (pi) return pi.pos;
           return pos2(ref, [NaN, NaN]) as Pos;
@@ -318,6 +333,11 @@ export function plan(): Plan {
       case "vineta":
       case "tesis":
       case "titulo":
+        // Toque de la casa: antes de la tesis, un último pin rojo se clava en el centro del mapa.
+        if (tipo === "tesis" && !pines.has("cierre")) {
+          pines.set("cierre", { id: "cierre", pos: [TABLERO_ANCHO / 2, TABLERO_ALTO * 0.44], entra: Math.max(0, f - 10), capa: "tablero" });
+          empuja("pin", Math.max(0, f - 10), { item: "cierre" });
+        }
         empuja(tipo, f, { payload: m });
         break;
       case "red": {

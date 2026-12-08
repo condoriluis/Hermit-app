@@ -249,13 +249,25 @@ export function Pelicula() {
         }}
       />
       <div style={{ position: "absolute", inset: 0, background: "#000", opacity: 0.02 + flicker * 0.02, pointerEvents: "none" }} />
+      {/* aberración cromática solo en los bordes: dos filetes de color que el objetivo separa */}
+      <div
+        style={{
+          position: "absolute",
+          inset: 0,
+          boxShadow:
+            "inset 6px 0 18px -6px rgba(255,70,70,0.20), inset -6px 0 18px -6px rgba(70,160,255,0.20), inset 0 5px 14px -6px rgba(255,70,70,0.12), inset 0 -5px 14px -6px rgba(70,160,255,0.12)",
+          pointerEvents: "none",
+        }}
+      />
     </>
   );
 }
 
-/** La cámara aplicada al tablero: un solo div gigante con la transformación del encuadre. */
-export function CamaraTablero({ vista, children }: { vista: VistaCamara; children: React.ReactNode }) {
-  const s = vista.zoom * ESCALA;
+/** La cámara aplicada al tablero: un div gigante con la transformación del encuadre. `factor` es la
+ *  profundidad de la capa: el mapa/superficie va a 1.0 y las piezas elevadas (cartas, pins, cuerdas)
+ *  a ~1.04, así al volar la cámara las cartas se mueven un poco más que el fondo — paralaje real. */
+export function CamaraTablero({ vista, factor = 1, children }: { vista: VistaCamara; factor?: number; children: React.ReactNode }) {
+  const s = vista.zoom * ESCALA * factor;
   return (
     <div
       style={{

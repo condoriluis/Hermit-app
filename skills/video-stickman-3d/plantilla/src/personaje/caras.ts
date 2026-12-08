@@ -199,7 +199,6 @@ export function caraTextura(cara: string, boca: string, extras: string[], tinte:
   const ink = tintaTinteada(tinte);
   ctx.clearRect(0, 0, LADO, LADO);
   // La cara va centrada; el canvas cubre la cabeza entera con margen.
-  ctx.translate(LADO / 2, LADO / 2);
   ojos(ctx, cara === "antifaz" ? "normal" : cara, ink);
   if (cara !== "antifaz") cejas(ctx, cara, ink);
   pintarBoca(ctx, boca, ink);

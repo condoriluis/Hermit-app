@@ -83,6 +83,15 @@ export const Subtitulos: React.FC<{ texto: string; tenue: string }> = ({ texto, 
   }
 
   const avance = (fi: Ficha) => interpolate(f, [fi.desde, fi.desde + ENTRA], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp", easing: suave });
+  // Lo que se está diciendo ahora va entero; lo ya dicho se apaga poco a poco (el gris del que habla de los
+  // subtítulos palabra a palabra: el ojo sabe en qué palabra va la voz sin tener que leer todo). La palabra con
+  // caja —la que carga el sentido— se apaga menos: sigue leyéndose.
+  const recientes = (fi: Ficha) =>
+    interpolate(f, [fi.desde + ENTRA + 10, fi.desde + ENTRA + 26], [1, fi.clave ? 0.72 : 0.5], {
+      extrapolateLeft: "clamp",
+      extrapolateRight: "clamp",
+      easing: suave,
+    });
 
   return (
     <>
@@ -111,7 +120,7 @@ export const Subtitulos: React.FC<{ texto: string; tenue: string }> = ({ texto, 
                   letterSpacing: "-0.01em",
                   lineHeight: 1.12,
                   color,
-                  opacity: a * (fi.clave ? 1 : RELLENO),
+                  opacity: a * (fi.clave ? 1 : RELLENO) * recientes(fi),
                   filter: `blur(${(1 - a) * 12}px)`,
                   transform: `translateY(${(1 - a) * 10}px)`,
                 }}

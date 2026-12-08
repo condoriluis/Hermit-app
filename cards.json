@@ -56,10 +56,10 @@
     "muestra": "estilos/video-explicativo.webp"
   },
   {
-    "id": "video-stickman-3d",
-    "title": "Stickman 3D",
-    "description": "Un reel de monigotes de tinta contando una historia absurda en un mundo 3D pintado: regla que se rompe, consecuencia, explicación y cierre en un minuto. Personajes de línea, sets pintados a mano, cámara que nunca para, efectos y sonidos.",
-    "skill": "video-stickman-3d",
+    "id": "video-stickman",
+    "title": "Stickman dibujado",
+    "description": "Un short vertical de historia real con monigotes dibujados a mano dentro de un mundo 3D pintado: la cámara se coloca sola por planos, subtítulos palabra a palabra, la voz del usuario o generada, música y efectos propios. Para TikTok, Reels y Shorts.",
+    "skill": "video-stickman",
     "produce": "video",
     "musica": true,
     "icon": "monigote",
@@ -68,11 +68,6 @@
         "nombre": "Guion",
         "listo": "guion.md",
         "copiar": true,
-        "fase": "guion"
-      },
-      {
-        "nombre": "Momentos",
-        "listo": "momentos.json",
         "fase": "guion"
       },
       {
@@ -88,7 +83,7 @@
       },
       {
         "nombre": "Revisión",
-        "listo": "revision/hoja.png",
+        "listo": "revision/hoja.html",
         "fase": "video"
       },
       {
@@ -102,7 +97,7 @@
         "fase": "entrega"
       }
     ],
-    "muestra": "estilos/video-stickman-3d.webp"
+    "muestra": "estilos/video-stickman.webp"
   },
   {
     "id": "video-evidence-board",

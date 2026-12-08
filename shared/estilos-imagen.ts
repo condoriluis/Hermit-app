@@ -13,6 +13,7 @@ export const CARD_HISTORIAL_IMAGEN = 'estudio-imagenes'
 export const rutaEditorImagen = (id: string) => `#/imagenes/editar/${id}`
 export const LIMITE_MARCAS = 8
 export const LIMITE_PUNTOS_MARCA = 64
+export const LIMITE_ESTUDIO = 10
 export const MODELO_RECORTE = 'recorte-local'
 /** Una imagen que el usuario subió para editarla (no la generó ningún modelo). */
 export const MODELO_SUBIDA = 'subida'

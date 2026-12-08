@@ -11,7 +11,7 @@ import type { Browser } from 'playwright-core'
 import { A_LA_VEZ, AVISO_FRENADA, CALMA, type Descanso, descansoNuevo, descansoVids, elegirCuenta, esFalloDeNavegador, esFalloTecnico, esOmni, esPasaTope, esRechazoDeContenido, espacioEntrePedidos, esVids, esperaDeLectura, type FalloLectura, FORMATOS_IMAGEN, FORMATOS_VIDEO, INGREDIENTES_VIDS, type Motivo, MODELOS_IMAGEN, MODELOS_VIDEO, motivoDeDescanso, motivoDeVids, notaPagina, OPCIONES_CLIPS, PAUSA_CUENTA, PERMISO_CREDITOS, PERMISO_MS, puede, RECHAZOS_PARA_BLOQUEAR, RECUERDA_RECHAZO, RESOLUCIONES_OMNI, type Saldo, saldoVigente as vigente, SEGUNDOS_VIDS, tipoDeArchivo, TOPE_CREDITOS, VIDEO_MAS_BARATO } from '../../shared/flow.ts'
 import type { EstadoFlow, GastoFlow, SaldoFlow, TrabajoFlow } from '../../shared/types.ts'
 import { VENTA } from '../../shared/venta.ts'
-import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen.ts'
+import { AJUSTES_EDICION_IMAGEN, areaDeContorno, ESTILOS_IMAGEN, HERRAMIENTAS_IMAGEN, LIMITE_ESTUDIO, LIMITE_MARCAS, LIMITE_PUNTOS_MARCA, MODELO_RECORTE, MODELO_SUBIDA, PEDIDO_RECORTE, type EstiloImagen, type ImagenEstudio, type MarcaImagen, type PasoImagen } from '../../shared/estilos-imagen.ts'
 import { guardar } from '../disco.ts'
 import { cuerpo, json } from '../http.ts'
 import { type CuentaFlow, cuentasFlow, nombreNavegador } from './cuentas.ts'
@@ -139,7 +139,6 @@ interface MotoresEstudio {
   registrar?: ReturnType<typeof registroDeImagen>
 }
 type EncargoImagen = ImagenEstudio & { estado: 'en-fila' | 'preparando' | 'generando' | 'error'; error?: string; paso?: PasoImagen }
-const LIMITE_ESTUDIO = 6
 const ID_IMAGEN = /^\d{13}-[a-f0-9]{12}$/
 const MAX_SUBIDA = 25 * 1024 * 1024
 
@@ -1234,9 +1233,12 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio) {
       const d = await cuerpo<{ tipo?: string; prompt?: string; formato?: string; modelo?: string; resolucion?: string; segundos?: number; motor?: string; salida?: string; tope?: number; referencias?: string[]; primerCuadro?: string; ultimoCuadro?: string; hilo?: string; cuenta?: string; escena?: string }>(req)
       if (d.tipo !== 'imagen' && d.tipo !== 'video') return json(res, 400, { error: 'El tipo es imagen o video.' })
       const video = d.tipo === 'video'
-      // `motor: 'gemini'` solo existe para imágenes: los videos siguen siendo de Flow.
-      const motor = d.motor === 'gemini' && !video ? ('gemini' as const) : undefined
-      if (d.motor && !motor) return json(res, 400, { error: 'El motor `gemini` es solo para imágenes.' })
+      // `motor: 'gemini'` solo existe para imágenes: los videos siguen siendo de Flow. `flow` es el de siempre (el valor
+      // por omisión), así que se acepta y no cambia nada.
+      if (d.motor && d.motor !== 'flow' && d.motor !== 'gemini')
+        return json(res, 400, { error: 'El motor es `flow` o `gemini`.' })
+      if (d.motor === 'gemini' && video) return json(res, 400, { error: 'El motor `gemini` es solo para imágenes.' })
+      const motor = d.motor === 'gemini' ? ('gemini' as const) : undefined
       const modelos = video ? MODELOS_VIDEO : MODELOS_IMAGEN
       const formatos = video ? FORMATOS_VIDEO : FORMATOS_IMAGEN
       // En Gemini no hay modelos que elegir: el que quede es «Gemini» para que la huella y el estado lo digan claro.

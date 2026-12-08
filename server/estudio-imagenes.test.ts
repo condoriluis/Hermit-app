@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { Readable, Writable } from 'node:stream'
 import { test } from 'node:test'
 import { setTimeout as esperar } from 'node:timers/promises'
-import { MODELO_RECORTE } from '../shared/estilos-imagen.ts'
+import { LIMITE_ESTUDIO, MODELO_RECORTE } from '../shared/estilos-imagen.ts'
 import { flow } from './flow/index.ts'
 import { registroDeImagen } from './flow/hilo-imagen.ts'
 import { Sessions } from './sessions.ts'
@@ -210,6 +210,51 @@ test('una imagen subida entra a la galería lista para editarla, con su formato 
     await writeFile(join(app, 'secreto.png'), png)
     assert.equal((await pedir('/api/flow/estudio/subir', { ruta: join(app, 'secreto.png') })).status, 400)
     assert.equal((await pedir('/api/flow/estudio/subir', { ruta: join(carpeta, '..', '..', '..', 'secreto.png') })).status, 400)
+  } finally {
+    await rm(app, { recursive: true, force: true })
+  }
+})
+
+test('la cola del estudio acepta hasta LIMITE_ESTUDIO (10) pedidos activos y rechaza el siguiente con 409', async () => {
+  assert.equal(LIMITE_ESTUDIO, 10)
+  const app = await mkdtemp(join(tmpdir(), 'hermit-limite-'))
+  try {
+    let soltar!: () => void
+    const bloqueo = new Promise<void>((ok) => { soltar = ok })
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+X2WQAAAAASUVORK5CYII=', 'base64')
+    const servicio = flow(app, {
+      cuenta: () => null,
+      enEdge: async () => { throw new Error('No debe abrir Google Flow') },
+      abrirEnEdge: async () => {}
+    }, {
+      async preparar() { return { texto: 'prompt' } },
+      async chatgpt() { await bloqueo; return png }
+    })
+    const pedir = async (cuerpo: object) => {
+      const req = Object.assign(Readable.from([Buffer.from(JSON.stringify(cuerpo))]), { method: 'POST', url: '/api/flow/estudio' })
+      const partes: Buffer[] = []
+      let status = 0
+      const res = Object.assign(new Writable({ write(trozo: Buffer, _encoding, done) { partes.push(trozo); done() } }), {
+        writeHead(codigo: number) { status = codigo }
+      })
+      assert.equal(await servicio.api(req as unknown as IncomingMessage, res as unknown as ServerResponse, '/api/flow/estudio'), true)
+      return status
+    }
+    for (let i = 0; i < LIMITE_ESTUDIO; i++) {
+      const status = await pedir({ prompt: `Imagen ${i + 1}`, estilo: 'realista', modelo: 'chatgpt', formato: '9:16' })
+      assert.equal(status, 200, `Pedido ${i + 1} debería aceptarse`)
+    }
+    assert.equal(await pedir({ prompt: 'Imagen 11', estilo: 'realista', modelo: 'chatgpt', formato: '9:16' }), 409)
+    soltar()
+    for (let i = 0; i < 40; i++) {
+      const req = Object.assign(Readable.from([]), { method: 'GET', url: '/api/flow/estudio' })
+      const partes: Buffer[] = []
+      const res = Object.assign(new Writable({ write(trozo: Buffer, _encoding, done) { partes.push(trozo); done() } }), { writeHead() {} })
+      await servicio.api(req as unknown as IncomingMessage, res as unknown as ServerResponse, '/api/flow/estudio')
+      const estado = JSON.parse(Buffer.concat(partes).toString()) as { pedidos: unknown[] }
+      if (!estado.pedidos.length) break
+      await esperar(20)
+    }
   } finally {
     await rm(app, { recursive: true, force: true })
   }

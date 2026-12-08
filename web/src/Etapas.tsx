@@ -47,9 +47,15 @@ export function useAvance(sessionId: string) {
       if (!id || id === sessionId) read()
     }
     addEventListener('hermit-etapas', aviso)
+    // Al volver a la app se relee: un archivo pudo cambiar mientras mirabas otra ventana y su aviso no llegó.
+    const alVolver = () => !document.hidden && read()
+    addEventListener('focus', alVolver)
+    addEventListener('visibilitychange', alVolver)
     return () => {
       alive = false
       removeEventListener('hermit-etapas', aviso)
+      removeEventListener('focus', alVolver)
+      removeEventListener('visibilitychange', alVolver)
     }
   }, [sessionId])
 
@@ -390,7 +396,7 @@ function Muestra({ sessionId, archivos, writing, copiar }: { sessionId: string; 
       )}
       {grande && (
         <div className="lightbox" onClick={() => setGrande('')}>
-          <img src={src({ ruta: grande, t: 0 })} alt={grande} onClick={(e) => e.stopPropagation()} />
+          <img src={src({ ruta: grande, t: archivos.find((a) => a.ruta === grande)?.t ?? 0 })} alt={grande} onClick={(e) => e.stopPropagation()} />
           <button className="lightbox-x" title="Cerrar" aria-label="Cerrar" onClick={() => setGrande('')}>
             <Icono de="cerrar" />
           </button>

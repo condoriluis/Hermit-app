@@ -32,7 +32,7 @@ export const T = {
   tituloBlanco: "#f2eee3",
   sepiaClaro: "#cfc2a0",
   sepiaOscuro: "#8c7d5c",
-  intertitulo: "#0d0c0b",
+  intertitulo: "#1d1a15",
 } as const;
 
 /** El lienzo del tablero: más grande que el encuadre para que la cámara vuele sin bordes. */

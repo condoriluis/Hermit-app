@@ -13,8 +13,11 @@ El centro es donde va lo que se explica, sin el texto ni el personaje: en vertic
 - parpadeos: cuadros sueltos en que algo aparece y se va (cambia contra los dos vecinos, que son casi iguales entre sí),
   en toda la pantalla.
 
-Marca con ✘ quieto > 25 %, movimiento < 2.5 y parado > 4 s. Berachain (se sintió vivo) dio 14 %, 3.60 y 1.8 s;
-SQUID (se sintió quieto), 45 %, 1.76 y 6 s. Y cualquier parpadeo de más del 2 % de la pantalla: en el de estafas (3 de
+Marca con ✘ quieto > 25 %, movimiento < 1.2, parado > 4 s y cualquier parpadeo de más del 2 % de la pantalla.
+El umbral de movimiento es más bajo que el de los estilos con escenas claras y cortes: aquí el cuadro es un
+tablero verde oscuro con empujes de cámara lentos (el kit pide «la cámara nunca se para», no velocidad), así
+que el cambio medio por cuadro es naturalmente menor — lo que delata un video muerto son `quieto` y `parado`,
+que siguen estrictos. Parpadeos: en el de estafas (3 de
 noviembre) fueron las costillas de la cúpula que la cámara cruzaba al entrar (3.5–11 %); en otros tres videos, lo más
 alto que no era parpadeo quedó en 1.2 % (un cambio de tema).
 """
@@ -79,8 +82,8 @@ def main() -> None:
                 parado, fin = largo, i + 1
         desde, parado = (fin - parado) / 30, parado / 30
         print(f"{v[-42:]:42} {quieto:6.0f}% {dif.mean():7.2f} {len(grupos) / minutos:8.0f} {lleno:5.0f}% {parado:6.1f}s")
-        if quieto > 25 or dif.mean() < 2.5 or parado > 4:
-            print("✘ poco movimiento (quieto ≤ 25 %, movimiento ≥ 2.5, parado ≤ 4 s): la cámara la pone el director (los `camara` de momentos.json)."
+        if quieto > 25 or dif.mean() < 1.2 or parado > 4:
+            print("✘ poco movimiento (quieto ≤ 25 %, movimiento ≥ 1.2, parado ≤ 4 s): la cámara la pone el director (los `camara` de momentos.json)."
                   + (f" Lo más parado va de {desde:.1f} a {desde + parado:.1f} s." if parado > 4 else ""))
         if malos := parpadeos(todo):
             print("✘ parpadea en " + ", ".join(f"{t:.2f} s ({p:.0f} %)" for t, p in malos) + ": algo sale un solo cuadro. Míralo "

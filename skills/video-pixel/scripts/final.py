@@ -48,7 +48,8 @@ def pico_db(video: Path) -> float:
         ["ffmpeg", "-hide_banner", "-nostdin", "-i", str(video), "-af", "ebur128=peak=true", "-f", "null", "-"],
         capture_output=True, text=True, encoding="utf8", errors="replace",
     )
-    hallados = re.findall(r"True peak:\s*(-?[\d.]+|-inf)\s*dBFS", r.stderr)
+    resumen = r.stderr[r.stderr.rfind("Summary:"):]
+    hallados = re.findall(r"Peak:\s*(-?[\d.]+|-inf)\s*dBFS", resumen)
     if not hallados:
         raise RuntimeError("no pude medir el true peak del video")
     return float(hallados[-1])

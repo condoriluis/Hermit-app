@@ -39,7 +39,7 @@ export function camaraEn(keys: CamKey[], f: number): VistaCamara {
   let y = a.y;
   let zoom = a.zoom;
   if (b) {
-    const dur = Math.min(Math.max(4, b.f - a.f), DURA[b.mov] * 3);
+    const dur = Math.min(Math.max(4, b.f - a.f), DURA[b.mov] * 6);
     const p = EASE[b.mov](tramo(f, a.f, a.f + dur));
     x = a.x + (b.x - a.x) * p;
     y = a.y + (b.y - a.y) * p;
@@ -49,11 +49,11 @@ export function camaraEn(keys: CamKey[], f: number): VistaCamara {
   // La vida del plano: empuje lento, deriva y balanceo mínimo (determinista por cuadro).
   const t = f / 30;
   const empuje = b ? tramo(f, a.f, (b?.f ?? f) + 1) : tramo(f, a.f, a.f + 90);
-  zoom *= 1 + 0.05 * empuje;
+  zoom *= 1 + 0.08 * empuje;
   const vx = ANCHO / (zoom * ESCALA); // px de tablero visibles en horizontal
   const vy = ALTO / (zoom * ESCALA);
-  x += Math.sin(t * 0.31) * vx * 0.006 + Math.sin(t * 0.83) * vx * 0.003;
-  y += Math.cos(t * 0.27) * vy * 0.006;
-  const rot = Math.sin(t * 0.19) * 0.35;
+  x += Math.sin(t * 0.31) * vx * 0.014 + Math.sin(t * 0.83) * vx * 0.007;
+  y += Math.cos(t * 0.27) * vy * 0.011;
+  const rot = Math.sin(t * 0.19) * 0.5;
   return { x, y, zoom, rot };
 }

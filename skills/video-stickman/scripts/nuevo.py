@@ -2,7 +2,8 @@
 Crea el proyecto de un short en la carpeta `<carpeta>` (la de la línea `Carpeta:` de Hermit, o
 `stickman-<tema>` fuera de Hermit): copia la plantilla de Remotion + Three.js y enlaza node_modules
 al que comparten todos los videos del estilo (espacio.py de video-base). Deja una voz muda para que
-la plantilla se pueda ver en Remotion Studio antes de que llegue la del usuario.
+la plantilla se pueda ver en Remotion Studio antes de que llegue la del usuario. La plantilla es el
+punto de partida limpio; el short terminado de referencia está en `../ejemplo/` dentro de la skill.
 
     python -B nuevo.py <carpeta>
 
@@ -13,8 +14,8 @@ los subtítulos, los planos y las salas están pensados para ese formato.
 
 import os
 import shutil
-import subprocess
 import sys
+import wave
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -48,9 +49,11 @@ def main() -> None:
     for d in ("fuentes/voz", "fuentes/adjuntas", "revision", "out"):
         (destino / d).mkdir(parents=True, exist_ok=True)
     # Voz muda: el video se puede previsualizar antes de que llegue la del usuario o la generada.
-    subprocess.run(
-        ["ffmpeg", "-nostdin", "-y", "-v", "error", "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "10",
-         str(destino / "public" / "voz.wav")], check=True)
+    with wave.open(str(destino / "public" / "voz.wav"), "wb") as w:
+        w.setnchannels(2)
+        w.setsampwidth(2)
+        w.setframerate(48000)
+        w.writeframes(b"\x00\x00" * 2 * 48000 * 2)
 
     vecinos = list(base.glob("*/node_modules"))
     enlazar_modulos(destino, "video-stickman", SKILL / "plantilla", [p for p in vecinos if p.parent != destino])

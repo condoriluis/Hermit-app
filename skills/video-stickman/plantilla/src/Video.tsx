@@ -8,15 +8,17 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ARCHIVO_BLACK, loadVdltFonts } from "./fonts/vdlt";
-import { FPS, H, W, clamp, hash, suave } from "./base";
+import { FPS, H, W, clamp, hash } from "./base";
 import { Entorno, Mundo, TT, camara } from "./mundo";
 import { Revisor } from "./revisor";
 import { crearDibujo } from "./dibujo";
 import { PALABRAS } from "./palabras";
 
 /**
- * Short: «El logo de un pintor» — la historia del Chupachups y Dalí (~38,6 s, 1080x1920).
- * Render: npx remotion render src/index.ts Video out/video.mp4 --gl=angle
+ * Short de stickman dibujado en mundo 3D. La historia se escribe en src/mundo.tsx (salas, estados,
+ * PLANOS, TT) y los tiempos de la voz llegan solos a src/palabras.ts (scripts/escribir_palabras.py).
+ * Render: npm run render → out/video.mp4
+ * La referencia completa de un short terminado está en `ejemplo/src/` de esta skill.
  */
 export const DUR = Math.round(TT.FIN * FPS);
 const LIMA = "#C6F94D";
@@ -111,33 +113,12 @@ const Subtitulos: React.FC<{ t: number }> = ({ t }) => {
   );
 };
 
-/* ───────────── capas 2D: destello, viñeta y grano ───────────── */
-const Destello: React.FC<{ t: number }> = ({ t }) => {
-  const f = (a: number, fuerza: number, d = 0.5) => (t > a && t < a + d ? fuerza * (1 - (t - a) / d) : 0);
-  const o = f(TT.chupachups, 0.4) + f(TT.dali - 0.05, 0.55) + f(TT.entera + 0.1, 0.4) + f(TT.igual, 0.2, 0.3);
-  if (o <= 0) return null;
-  return <AbsoluteFill style={{ background: "#fffbe8", opacity: o, mixBlendMode: "screen" }} />;
-};
-
 /* ───────────── sonido: uno por movimiento (banco nivelado, CC0) ───────────── */
 type Ev = [number, string, number];
-const SONIDOS: Ev[] = (() => {
-  const e: Ev[] = [
-    [0.0, "whoosh2", 0.35], [0.4, "sub", 0.22],
-    [TT.logo - 0.05, "pop", 0.3], [TT.anios + 0.1, "pagina", 0.28],
-    [TT.chupachups - 0.15, "pop", 0.35], [TT.chupachups + 0.05, "logro", 0.28],
-    [TT.palo - 0.1, "click", 0.3], [TT.ninos + 0.1, "mini", 0.25],
-    [TT.pero + 0.1, "sub", 0.3], [TT.envoltorio + 0.3, "click", 0.35], [TT.convencera + 0.3, "mini", 0.22],
-    [17.3, "whoosh2", 0.35], [TT.otroCafe - 0.1, "click", 0.3], [TT.otroCafe + 0.5, "burbuja", 0.28],
-    [TT.dali - 0.05, "campana", 0.32], [TT.dali + 0.1, "sub", 0.3],
-    [22.9, "whoosh2", 0.35], [TT.margarita - 0.1, "pop", 0.35], [TT.margarita + 0.3, "papel", 0.3],
-    [TT.idea + 0.3, "cristal", 0.3], [TT.ponla - 0.05, "tick", 0.3],
-    [26.95, "whoosh", 0.28], [TT.entera - 0.15, "golpe", 0.42], [TT.entera + 0.1, "logro", 0.38], [TT.entera + 0.15, "campana", 0.2],
-    [TT.anosDespues + 0.1, "sub", 0.3], [TT.sigue + 0.1, "mini", 0.25],
-    [33.5, "whoosh2", 0.35], [TT.nacio + 0.2, "sale", 0.3], [36.9, "tick", 0.3],
-  ];
-  return e;
-})();
+// Cada efecto en su segundo: [segundo, tipo, volumen]. Tipos del banco: whoosh (barridos, como
+// mucho uno cada 3 s), whoosh2-4, pop (aparece algo), golpe (cae), logro (momento clave), sub (giro),
+// click, pagina, mini, campana, cristal, burbuja, tick, sale, enchufe, entra, bleep.
+const SONIDOS: Ev[] = [];
 
 export const Video: React.FC<{ limpio?: boolean; revisar?: boolean }> = ({ limpio = false, revisar = false }) => {
   const [handle] = React.useState(() => delayRender("fuentes VDLT + mundo stickman"));
@@ -158,7 +139,6 @@ export const Video: React.FC<{ limpio?: boolean; revisar?: boolean }> = ({ limpi
           {ok ? <Escena t={t} revisar={revisar} subtitulos={!limpio} /> : null}
         </ThreeCanvas>
       </AbsoluteFill>
-      <Destello t={t} />
       <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10,6,2,0.55) 100%)" }} />
       <AbsoluteFill style={{ backgroundImage: `url(${staticFile("grano.png")})`, backgroundSize: "256px 256px", backgroundPosition: `${Math.floor(hash(f) * 256)}px ${Math.floor(hash(f + 7) * 256)}px`, mixBlendMode: "soft-light", opacity: 0.07 }} />
       {limpio ? null : <Subtitulos t={t} />}
@@ -173,7 +153,6 @@ export const Video: React.FC<{ limpio?: boolean; revisar?: boolean }> = ({ limpi
     </AbsoluteFill>
   );
 };
-void suave;
 
 /** los whoosh se turnan entre cuatro grabaciones: nunca suena el mismo en cada cambio de plano */
 const WHOOSH = ["whoosh", "whoosh2", "whoosh3", "whoosh4"];

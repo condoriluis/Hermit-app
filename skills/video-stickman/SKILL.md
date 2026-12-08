@@ -11,9 +11,10 @@ a cámara) sobre un mundo 3D pintado que parece hecho a mano (`src/dibujo.ts`: p
 fondo desenfocado, grano). La cámara **nunca se escribe a mano**: se coloca sola según los planos que
 declara `PLANOS` en `src/mundo.tsx`.
 
-**La plantilla trae el short de ejemplo completo** («El logo de un pintor», Chupa Chups/Dalí, pasó el
-revisor): para un video nuevo se copia el proyecto y se cambian las salas, los personajes y los planos.
-Nunca se empieza de cero.
+**La plantilla es el punto de partida limpio**: la estructura completa del estilo (utilería de
+mundo, personajes, cámara por planos, subtítulos, revisor) con una sala mínima de ejemplo. El short
+terminado que la demuestra («El logo de un pintor», Chupa Chups/Dalí, pasó el revisor) está en
+`ejemplo/` dentro de esta skill: se lee como referencia, no se copia.
 
 A diferencia de los estilos de `momentos.json`, aquí **el agente escribe código de la plantilla**
 (`src/mundo.tsx`, `src/Video.tsx`): es la forma del estilo, como el kit lo diseñó.
@@ -45,7 +46,7 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
 - **Un plano por frase o sustantivo**: cuando la voz dice «margarita», hay plano de la margarita.
 - **Formato: solo vertical** 1080×1920 (TikTok, Reels, Shorts). Si el mensaje trae `Formato: horizontal`,
   dilo con claridad y no lo hagas: los subtítulos, las salas, los encuadres y la lectura de los planos
-  están hechos para vertical. Para horizontal está `video-evidence-board`.
+  están hechos para vertical; en horizontal no se hace.
 - **La voz**: la que elija el usuario (`Voz:` del mensaje, ver `VOZ.md` de video-base). Ninguna otra.
 
 ## Pasos
@@ -70,7 +71,8 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
    pinta suelo/paredes/muebles, y sus sujetos en `sujetos(sala, id, t)` (`actor(pose)` para
    personajes, `cosa(pos, tamaño_en_metros, giro)` para objetos). Muebles con `<Caja nombre="…">` y
    paredes con `<Pared>` para que el revisor los respete. `TT` lleva un tiempo por cada momento clave
-   (sale de `palabras.ts`).
+   (sale de `palabras.ts`). La sala mínima que trae la plantilla se reemplaza por las de la historia;
+   `ejemplo/src/mundo.tsx` (en la skill) muestra el modelo completo con tres salas.
 6. **Personajes**: `<Stickman id="…" tipo="…" pose={vivo(pose, t)}>`; el `tipo` es una línea de
    `ASPECTO` (soldado, ingeniero, mujer, vdlt, maestra, alumno, artesano… o una nueva). `vivo()` da
    respiración y parpadeo. Manos con `manoD`/`manoI` a un punto: lo que toca, a su alcance — **el brazo

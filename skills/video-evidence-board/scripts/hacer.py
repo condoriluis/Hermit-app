@@ -409,7 +409,9 @@ def main() -> None:
     if video is None:
         sys.exit("✗ No salió ningún mp4 en out/.")
     paso("portada…")
-    subprocess.run(PY + [str(BASE / "portada_sin_ia.mjs"), str(video), str(RAIZ / "portada.png")], cwd=RAIZ, check=False)
+    subprocess.run(["node", str(BASE / "portada_sin_ia.mjs"), str(video), str(RAIZ / "portada.png"),
+                    "--titulo", titulo_portada(m.get("portada_titulo") or "") or titulo_guion(), "--horizontal"],
+                   cwd=RAIZ, check=True, capture_output=True)
     paso("hoja de revisión…")
     h = hoja(video)
     print(f"✓ listo: {video}\n  revisión en {h.relative_to(RAIZ)}", flush=True)

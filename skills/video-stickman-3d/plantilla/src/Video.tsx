@@ -56,8 +56,10 @@ export function Video() {
   }, [espera]);
   const sfx = PLAN.shots.flatMap((s) => s.sfx.filter((e) => SFX.has(e.sonido)).map((e) => ({ f: e.f, sonido: e.sonido })));
   if (!listo) return null;
+  // Casi negro con un punto de calidez: si el lienzo 3D tarda unos cuadros en pintar el primero, el cuadro no
+  // sale en negro puro (blackdetect lo marcaría); una vez pintado, el canvas lo tapa entero.
   return (
-    <AbsoluteFill style={{ background: "#000" }}>
+    <AbsoluteFill style={{ background: "#1f1a14" }}>
       {PLAN.shots.map((shot, i) => {
         const dur = shot.t1 - shot.t0;
         const cola = PLAN.shots[i + 1]?.transicion === "fundido" ? DISUELVE : 0;

@@ -92,8 +92,8 @@ export function refDe(cabecera: string | null): string | null {
     return null
   }
   if (!host || host === 'localhost' || host === '127.0.0.1') return null
-  // La página y sus previews de Vercel (`myhermit-xxxx-….vercel.app`) son lo mismo: navegación interna.
-  if (host === 'myhermit.vercel.app' || host.endsWith('.vercel.app')) return 'la página'
+  // La página y sus previews de Vercel (`myhermit-xxxx-….vercel.app`) son el mismo dominio: myhermit.vercel.app.
+  if (host === 'myhermit.vercel.app' || host.endsWith('.vercel.app')) return 'myhermit.vercel.app'
   for (const [d, n] of [...MOTORES, ...REDES]) if (esDominio(host, d)) return n
   return host.slice(0, 60)
 }
@@ -161,10 +161,10 @@ export async function datos(req: Request, env: Env, url: URL): Promise<Response>
     q<Grupo>(`SELECT COALESCE(so, '??') AS clave, COUNT(*) AS n, COUNT(DISTINCT sesion) AS u FROM visitas WHERE tipo = 'descarga' GROUP BY clave ORDER BY n DESC`)
   ])
   const horas24 = Array.from({ length: 24 }, (_, h) => horas.results.find((r) => r.h === h)?.n ?? 0)
-  // Los previews de Vercel guardados antes del cambio se leen como «la página», juntos.
+  // Los previews de Vercel guardados antes del cambio se leen como el dominio real, juntos.
   const refMap = new Map<string, number>()
   for (const f of referentes.results) {
-    const clave = f.clave.endsWith('.vercel.app') ? 'la página' : f.clave
+    const clave = f.clave.endsWith('.vercel.app') ? 'myhermit.vercel.app' : f.clave
     refMap.set(clave, (refMap.get(clave) ?? 0) + f.n)
   }
   const referentesLimpios = [...refMap.entries()].map(([clave, n]) => ({ clave, n })).sort((a, b) => b.n - a.n).slice(0, LISTA)
@@ -251,15 +251,18 @@ tr:last-child td{border-bottom:0}
 .pista i{display:block;height:100%;background:linear-gradient(90deg,var(--acento),var(--acento-suave));border-radius:4px;transition:width .9s cubic-bezier(.22,1,.36,1)}
 .barra:hover .pista i{filter:brightness(1.2)}
 .barra b{text-align:right;font-variant-numeric:tabular-nums}
-.horas{display:flex;gap:3px;align-items:flex-end;height:110px;padding-top:8px}
-.horas div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;min-width:0}
-.horas i{display:block;width:100%;max-width:22px;background:linear-gradient(180deg,var(--acento-suave),var(--acento));border-radius:3px 3px 0 0;opacity:.9;transition:height .9s cubic-bezier(.22,1,.36,1)}
-.horas div:hover i{opacity:1;filter:brightness(1.15)}
-.horas span{font-size:10px;color:var(--suave)}
+.horas{height:130px;padding-top:4px}
+.horas svg{width:100%;height:118px;display:block;overflow:visible}
+.hora-area{fill:url(#horaGrad);opacity:0;transition:opacity 1s ease .45s}
+.hora-linea{fill:none;stroke:var(--acento);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset 1.4s cubic-bezier(.22,1,.36,1)}
+.hora-punto{fill:var(--acento-2);stroke:var(--bg);stroke-width:2}
+.hora-punto:hover{stroke-width:4}
+.hora-eje{stroke:var(--borde);stroke-width:1}
+.hora-etiqueta{fill:var(--suave);font-size:11px;font-family:ui-monospace,Consolas,monospace}
 .vacio{color:var(--suave);font-size:14px;padding:12px 0}
 #error{display:none;background:#3a1d1d;border:1px solid #7a3535;color:#f3b8b8;border-radius:10px;padding:12px;margin-bottom:16px;font-size:14px}
-@media(max-width:640px){.barra{grid-template-columns:1fr auto}.pista{grid-column:1/-1;order:3}.horas span{display:none}}
-@media(prefers-reduced-motion:reduce){.caja,.tarjeta{animation:none!important}.pista i,.horas i{transition:none!important}}
+@media(max-width:640px){.barra{grid-template-columns:1fr auto}.pista{grid-column:1/-1;order:3}}
+@media(prefers-reduced-motion:reduce){.caja,.tarjeta{animation:none!important}.pista i,.hora-linea,.hora-area{transition:none!important}}
 </style></head><body><main>
 <div id="error">No se pudieron leer las estadísticas. Si es la primera vez, aplica la migración 0013 y despliega el Worker.</div>
 <div class="cab"><h1>Hermit · Estadísticas</h1><small id="actualizado"></small></div>
@@ -317,10 +320,23 @@ async function cargar(){
     ]));
     barras($('paises'),d.paises,{etiqueta:f=>pais(f.clave)});
     barras($('ciudades'),d.ciudades,{etiqueta:f=>pais(f.pais)+', '+f.ciudad});
-    const max=Math.max(...d.horas,1);
-    const hh=$('horas');
-    hh.innerHTML=d.horas.map((n,h)=>'<div title="'+h+':00 · '+num(n)+'"><i data-h="'+Math.max(2,Math.round(n/max*100))+'%" style="height:0"></i><span>'+(h%3===0?h:'')+'</span></div>').join('');
-    requestAnimationFrame(()=>{for(const i of hh.querySelectorAll('i'))i.style.height=i.dataset.h});
+    // El día por hora: línea de área SVG que se dibuja sola, con puntos y su número al pasar el cursor
+    const hh=$('horas'), W=1000, H=118, pad=28, base=H-16, maxH=Math.max(...d.horas,1);
+    const pts=d.horas.map((n,h)=>[pad+h*(W-2*pad)/23, base-6-(n/maxH)*(base-30)]);
+    let linea='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
+    for(let i=0;i<pts.length-1;i++){
+      const p0=pts[Math.max(0,i-1)],p1=pts[i],p2=pts[i+1],p3=pts[Math.min(pts.length-1,i+2)];
+      linea+=' C'+(p1[0]+(p2[0]-p0[0])/6).toFixed(1)+' '+(p1[1]+(p2[1]-p0[1])/6).toFixed(1)+' '+(p2[0]-(p3[0]-p1[0])/6).toFixed(1)+' '+(p2[1]-(p3[1]-p1[1])/6).toFixed(1)+' '+p2[0].toFixed(1)+' '+p2[1].toFixed(1);
+    }
+    const area=linea+' L'+pts[23][0].toFixed(1)+' '+base+' L'+pts[0][0].toFixed(1)+' '+base+' Z';
+    hh.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none"><defs><linearGradient id="horaGrad" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2dd4bf" stop-opacity=".32"/><stop offset="1" stop-color="#2dd4bf" stop-opacity="0"/></linearGradient></defs>'
+      +'<line class="hora-eje" x1="'+pad+'" y1="'+base+'" x2="'+(W-pad)+'" y2="'+base+'"/>'
+      +[0,6,12,18,21].map(h=>'<text class="hora-etiqueta" x="'+(pad+h*(W-2*pad)/23)+'" y="'+(H-2)+'" text-anchor="middle">'+h+'</text>').join('')
+      +'<path class="hora-area" d="'+area+'"/>'
+      +'<path class="hora-linea" d="'+linea+'" pathLength="1"/>'
+      +pts.map((p,i)=>'<circle class="hora-punto" cx="'+p[0].toFixed(1)+'" cy="'+p[1].toFixed(1)+'" r="3.5"><title>'+i+':00 · '+num(d.horas[i])+' visitas</title></circle>').join('')
+      +'</svg>';
+    requestAnimationFrame(()=>{const l=hh.querySelector('.hora-linea');if(l)l.style.strokeDashoffset='0';const a=hh.querySelector('.hora-area');if(a)a.style.opacity='1'});
     barras($('sistemas'),d.sistemas);
     barras($('dispositivos'),d.dispositivos);
     barras($('referentes'),d.referentes);

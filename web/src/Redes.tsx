@@ -1062,7 +1062,7 @@ function Programar({ videos, destinos, pubs, fijos = [], onClose, onHecho }: { v
         <p className="modal-body">
           {listos < marcados.length ? `El agente está escribiendo los textos… ${listos} de ${marcados.length}. ` : 'Cambia lo que quieras. '}
           Marca solo los que quieras subir ahora: los demás siguen esperando. En cada video eliges a qué cuentas va; cada uno cae en el siguiente hueco libre
-          del calendario de su destino (el ritmo se cambia en «Mis videos» → Ritmo de publicación). Si un video ya va a otro destino, lleva su mismo texto.
+          del calendario de su destino (el ritmo se cambia en «Mis videos» → Ritmo de publicación). Un hueco a menos de 20 minutos de ahora no cuenta: la red necesita ese tiempo para subirlo. Si un video ya va a otro destino, lleva su mismo texto.
           {fijos.length > 0 && ` Los hashtags fijos del estilo ya van puestos.`}
         </p>
         <label className="programar-todos">

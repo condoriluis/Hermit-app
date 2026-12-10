@@ -92,7 +92,8 @@ export function refDe(cabecera: string | null): string | null {
     return null
   }
   if (!host || host === 'localhost' || host === '127.0.0.1') return null
-  if (host === 'myhermit.vercel.app') return 'la página'
+  // La página y sus previews de Vercel (`myhermit-xxxx-….vercel.app`) son lo mismo: navegación interna.
+  if (host === 'myhermit.vercel.app' || host.endsWith('.vercel.app')) return 'la página'
   for (const [d, n] of [...MOTORES, ...REDES]) if (esDominio(host, d)) return n
   return host.slice(0, 60)
 }
@@ -160,6 +161,13 @@ export async function datos(req: Request, env: Env, url: URL): Promise<Response>
     q<Grupo>(`SELECT COALESCE(so, '??') AS clave, COUNT(*) AS n, COUNT(DISTINCT sesion) AS u FROM visitas WHERE tipo = 'descarga' GROUP BY clave ORDER BY n DESC`)
   ])
   const horas24 = Array.from({ length: 24 }, (_, h) => horas.results.find((r) => r.h === h)?.n ?? 0)
+  // Los previews de Vercel guardados antes del cambio se leen como «la página», juntos.
+  const refMap = new Map<string, number>()
+  for (const f of referentes.results) {
+    const clave = f.clave.endsWith('.vercel.app') ? 'la página' : f.clave
+    refMap.set(clave, (refMap.get(clave) ?? 0) + f.n)
+  }
+  const referentesLimpios = [...refMap.entries()].map(([clave, n]) => ({ clave, n })).sort((a, b) => b.n - a.n).slice(0, LISTA)
   return json({
     ahora: new Date().toISOString(),
     total: totales.results[0]?.total ?? 0,
@@ -172,7 +180,7 @@ export async function datos(req: Request, env: Env, url: URL): Promise<Response>
     horas: horas24,
     sistemas: sistemas_.results,
     dispositivos: dispositivos.results,
-    referentes: referentes.results,
+    referentes: referentesLimpios,
     descargasPorSo: porSo.results
   })
 }
@@ -221,12 +229,16 @@ h1{font-size:20px;margin:0}h2{font-size:13px;margin:0 0 12px;color:var(--suave);
 .cab{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:20px}
 .cab small{color:var(--suave)}
 .tarjetas{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
-.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:16px}
-.tarjeta b{display:block;font-size:26px;font-weight:800}
+.tarjeta{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:16px;transition:transform .3s ease,border-color .3s ease}
+.tarjeta:hover{transform:translateY(-3px);border-color:#2dd4bf66}
+.tarjeta b{display:block;font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
 .tarjeta span{color:var(--suave);font-size:13px}
 .rejilla{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
 .caja{background:var(--tarjeta);border:1px solid var(--borde);border-radius:12px;padding:16px;min-width:0}
 .caja.ancha{grid-column:1/-1}
+@keyframes entra{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.caja,.tarjeta{animation:entra .5s cubic-bezier(.22,1,.36,1) both}
+.caja:nth-child(2){animation-delay:.05s}.caja:nth-child(3){animation-delay:.1s}.caja:nth-child(4){animation-delay:.15s}.caja:nth-child(5){animation-delay:.2s}.caja:nth-child(6){animation-delay:.25s}.caja:nth-child(7){animation-delay:.3s}.caja:nth-child(8){animation-delay:.35s}.caja:nth-child(9){animation-delay:.4s}
 table{width:100%;border-collapse:collapse;font-size:14px}
 td,th{padding:7px 8px;text-align:left;border-bottom:1px solid var(--borde);white-space:nowrap}
 th{color:var(--suave);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
@@ -236,15 +248,18 @@ tr:last-child td{border-bottom:0}
 .punto{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;background:var(--acento)}
 .barra{display:grid;grid-template-columns:minmax(90px,1.2fr) 2fr auto;gap:10px;align-items:center;padding:4px 0;font-size:13px}
 .pista{height:8px;background:var(--borde);border-radius:4px;overflow:hidden}
-.pista i{display:block;height:100%;background:linear-gradient(90deg,var(--acento),var(--acento-suave));border-radius:4px}
+.pista i{display:block;height:100%;background:linear-gradient(90deg,var(--acento),var(--acento-suave));border-radius:4px;transition:width .9s cubic-bezier(.22,1,.36,1)}
+.barra:hover .pista i{filter:brightness(1.2)}
 .barra b{text-align:right;font-variant-numeric:tabular-nums}
 .horas{display:flex;gap:3px;align-items:flex-end;height:110px;padding-top:8px}
 .horas div{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;height:100%;justify-content:flex-end;min-width:0}
-.horas i{display:block;width:100%;max-width:22px;background:var(--acento);border-radius:3px 3px 0 0;opacity:.85}
+.horas i{display:block;width:100%;max-width:22px;background:linear-gradient(180deg,var(--acento-suave),var(--acento));border-radius:3px 3px 0 0;opacity:.9;transition:height .9s cubic-bezier(.22,1,.36,1)}
+.horas div:hover i{opacity:1;filter:brightness(1.15)}
 .horas span{font-size:10px;color:var(--suave)}
 .vacio{color:var(--suave);font-size:14px;padding:12px 0}
 #error{display:none;background:#3a1d1d;border:1px solid #7a3535;color:#f3b8b8;border-radius:10px;padding:12px;margin-bottom:16px;font-size:14px}
 @media(max-width:640px){.barra{grid-template-columns:1fr auto}.pista{grid-column:1/-1;order:3}.horas span{display:none}}
+@media(prefers-reduced-motion:reduce){.caja,.tarjeta{animation:none!important}.pista i,.horas i{transition:none!important}}
 </style></head><body><main>
 <div id="error">No se pudieron leer las estadísticas. Si es la primera vez, aplica la migración 0013 y despliega el Worker.</div>
 <div class="cab"><h1>Hermit · Estadísticas</h1><small id="actualizado"></small></div>
@@ -269,7 +284,14 @@ function pais(c){return c==='??'?'—':(PAISES[c]||c)}
 function barras(el,filas,{etiqueta=f=>f.clave}={}){
   if(!filas.length){el.innerHTML='<div class="vacio">Todavía no hay datos.</div>';return}
   const tope=Math.max(...filas.map(f=>Number(f.n)||0),1);
-  el.innerHTML=filas.map(f=>'<div class="barra"><span>'+esc(etiqueta(f))+'</span><span class="pista"><i style="width:'+Math.round(Number(f.n)/tope*100)+'%"></i></span><b>'+num(f.n)+'</b></div>').join('');
+  el.innerHTML=filas.map(f=>'<div class="barra"><span>'+esc(etiqueta(f))+'</span><span class="pista"><i data-w="'+Math.round(Number(f.n)/tope*100)+'%" style="width:0"></i></span><b>'+num(f.n)+'</b></div>').join('');
+  requestAnimationFrame(()=>{for(const i of el.querySelectorAll('.pista i'))i.style.width=i.dataset.w});
+}
+// Los números de las tarjetas suben desde 0 al cargar.
+function cuenta(b,fin){
+  const t0=performance.now(),dur=700;
+  const paso=t=>{const p=Math.min(1,(t-t0)/dur),e=1-Math.pow(1-p,3);b.textContent=num(Math.round(fin*e));if(p<1)requestAnimationFrame(paso)};
+  requestAnimationFrame(paso);
 }
 function tabla(el,head,filas){
   if(!filas.length){el.innerHTML='<div class="vacio">Todavía no hay datos.</div>';return}
@@ -284,7 +306,9 @@ async function cargar(){
     const d=await r.json();
     $('error').style.display='none';
     $('actualizado').textContent='Actualizado '+new Date(d.ahora).toLocaleTimeString('es')+' · cada 30 s';
-    $('tarjetas').innerHTML=[['Visitas',d.total],['Personas únicas',d.unicos],['Hoy',d.hoy],['Descargas',d.descargas]].map(([t,v])=>'<div class="tarjeta"><b>'+num(v)+'</b><span>'+t+'</span></div>').join('');
+    const tar=$('tarjetas');
+    tar.innerHTML=[['Visitas',d.total],['Personas únicas',d.unicos],['Hoy',d.hoy],['Descargas',d.descargas]].map(([t,v])=>'<div class="tarjeta"><b>0</b><span>'+t+'</span></div>').join('');
+    [...tar.children].forEach((c,i)=>cuenta(c.querySelector('b'),[['Visitas',d.total],['Personas únicas',d.unicos],['Hoy',d.hoy],['Descargas',d.descargas]][i][1]));
     tabla($('vivo'),['Hora','Qué','Dónde','Detalle'],d.ultimos.map(v=>[
       '<span class="mono">'+hora(v.ts)+'</span>',
       v.tipo==='descarga'?'<span class="punto"></span>Descarga '+esc(NOMBRES_SO[v.so]||v.so||''):'<span class="punto"></span>Página',
@@ -294,7 +318,9 @@ async function cargar(){
     barras($('paises'),d.paises,{etiqueta:f=>pais(f.clave)});
     barras($('ciudades'),d.ciudades,{etiqueta:f=>pais(f.pais)+', '+f.ciudad});
     const max=Math.max(...d.horas,1);
-    $('horas').innerHTML=d.horas.map((n,h)=>'<div title="'+h+':00 · '+num(n)+'"><i style="height:'+Math.max(2,Math.round(n/max*100))+'%"></i><span>'+(h%3===0?h:'')+'</span></div>').join('');
+    const hh=$('horas');
+    hh.innerHTML=d.horas.map((n,h)=>'<div title="'+h+':00 · '+num(n)+'"><i data-h="'+Math.max(2,Math.round(n/max*100))+'%" style="height:0"></i><span>'+(h%3===0?h:'')+'</span></div>').join('');
+    requestAnimationFrame(()=>{for(const i of hh.querySelectorAll('i'))i.style.height=i.dataset.h});
     barras($('sistemas'),d.sistemas);
     barras($('dispositivos'),d.dispositivos);
     barras($('referentes'),d.referentes);

@@ -5,7 +5,8 @@ import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import { Entorno } from "./mundo";
 import { Efectos } from "./Video";
-import { ASPECTO, Cara, Stickman, Tipo, vivo } from "./personaje";
+import { ASPECTO, Animal, Cara, PoseAnimal, Stickman, Tipo, vivo, vivoAnimal } from "./personaje";
+import type { Aspecto } from "./dibujoPersonaje";
 
 /**
  * Ficha de personajes: todos los tipos de ASPECTO en fila. Cada fotograma los gira:
@@ -17,8 +18,8 @@ const GESTOS: Cara[] = ["normal", "feliz", "sorpresa", "guino", "concentrado", "
 
 const Cam: React.FC = () => {
   const { camera } = useThree();
-  camera.position.set(0, 1.5, 7.6);
-  camera.lookAt(0, 1.05, 0);
+  camera.position.set(0, 1.8, 17.5);
+  camera.lookAt(0, 1.0, 0);
   return null;
 };
 
@@ -41,9 +42,12 @@ const Escena: React.FC<{ f: number }> = ({ f }) => {
         <boxGeometry args={[30, 6, 0.2]} />
         <meshStandardMaterial color={0x9fb3a8} roughness={0.9} />
       </mesh>
-      {tipos.map((tipo, i) => (
-        <Stickman key={tipo} id={tipo} tipo={tipo} pose={vivo({ pos: [(i - (tipos.length - 1) / 2) * 1.25, 0, 0], giro, cara: f === 4 ? GESTOS[i % GESTOS.length] : "normal" }, 0.5, i)} />
-      ))}
+      {tipos.map((tipo, i) => {
+        const p: PoseAnimal = { pos: [(i - (tipos.length - 1) / 2) * 0.85, 0, 0], giro, cara: f === 4 ? GESTOS[i % GESTOS.length] : "normal" };
+        return (ASPECTO[tipo] as Aspecto).animal
+          ? <Animal key={tipo} id={tipo} tipo={tipo} pose={vivoAnimal(p, 0.5, i)} />
+          : <Stickman key={tipo} id={tipo} tipo={tipo} pose={vivo(p, 0.5, i)} />;
+      })}
       <Efectos t={0} mira={new THREE.Vector3(0, 1.05, 0)} />
     </>
   );
@@ -53,7 +57,7 @@ export const Personajes: React.FC = () => {
   const f = useCurrentFrame();
   return (
     <AbsoluteFill style={{ background: "#d9cdb8" }}>
-      <ThreeCanvas width={1920} height={1080} shadows gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }} camera={{ fov: 40, near: 0.25, far: 120, position: [0, 1.5, 7.6] }}>
+      <ThreeCanvas width={1920} height={1080} shadows gl={{ antialias: true, alpha: false, preserveDrawingBuffer: true }} camera={{ fov: 40, near: 0.25, far: 120, position: [0, 1.8, 17.5] }}>
         <Escena f={f} />
       </ThreeCanvas>
     </AbsoluteFill>

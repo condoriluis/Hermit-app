@@ -74,11 +74,17 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
    (sale de `palabras.ts`). La sala mínima que trae la plantilla se reemplaza por las de la historia;
    `ejemplo/src/mundo.tsx` (en la skill) muestra el modelo completo con tres salas.
 6. **Personajes**: `<Stickman id="…" tipo="…" pose={vivo(pose, t)}>`; el `tipo` es una línea de
-   `ASPECTO` (soldado, ingeniero, mujer, vdlt, maestra, alumno, artesano… o una nueva). `vivo()` da
-   respiración y parpadeo. Manos con `manoD`/`manoI` a un punto: lo que toca, a su alcance — **el brazo
-   mide 0,68 m desde el hombro**; de rodillas el objeto va a ~0,25 m delante con `inclina` 0,5–0,7 y
-   las dos manos encima; apoyado en una mesa, el punto va encima del tablero (+0,06). `npm run ficha`
-   pinta las 5 vistas de cada personaje en `out/ficha/`: míralas.
+   `ASPECTO` (soldado, ingeniero, mujer, vdlt, maestra, alumno, artesano, gordo, flaco, abuela,
+   abuelo, nino… o una nueva). `vivo()` da respiración y parpadeo. Manos con `manoD`/`manoI` a un
+   punto: lo que toca, a su alcance — **el brazo mide 0,68 m desde el hombro**; de rodillas el objeto
+   va a ~0,25 m delante con `inclina` 0,5–0,7 y las dos manos encima; apoyado en una mesa, el punto
+   va encima del tablero (+0,06). `npm run ficha` pinta las 5 vistas de cada personaje en
+   `out/ficha/`: míralas.
+   **Animales** (`perro`, `gato`, `conejo` en `ASPECTO`): se usan con `<Animal tipo pose>` y
+   `PoseAnimal` + `vivoAnimal(pose, t)` — cuerpo de cuatro patas de perfil (4 patas `pataDelI/D` +
+   `pataTrasI/D` con `{a, k}`, cola con `cola`), no con `<Stickman>`. Para que camine:
+   `pose={{ ...base, ...andarAnimal(t / 0.9) }}`; `cabezaAnimalDe(tipo, pose)` da el punto de la
+   cabeza a la cámara (`sujetos`).
 7. **Planos** (`PLANOS` en `src/mundo.tsx`), uno por frase o sustantivo:
    ```ts
    { t: 4.7, sala: "hangar", sujeto: "personaje", tipo: "primer", angulo: "dcha", mov: "acercar" },
@@ -134,5 +140,11 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
 Una línea en `ASPECTO` de `src/personaje.tsx` (copia una y cámbiala): `ropa`/`prenda`
 (camiseta·bata·vestido·jersey·chaqueta), `pelo` {color, forma: corto·mono·melena·flequillo}, `gorro`
 {color, forma: gorra·militar·boina}, `gafas`, `barba`, `corbata`, `cuello`, `delantal`, `piel`.
+Complexión y animales (ya vienen: `gordo`, `flaco`, `abuela`, `abuelo`, `nino`, `perro`, `gato`,
+`conejo`): `complexion: "gordo"` (torso ancho con panza) o `"flaco"` (torso fino: hombros, caderas
+y el cuerpo que mide el revisor se ajustan solos); `animal: { especie: "perro" | "gato" | "conejo",
+pelaje?, claro? }` hace un quadrúpedo completo (cuerpo de perfil, 4 patas, cola y la cabeza de
+animal con orejas, hocico, nariz y bigotes — los ojos son los de siempre, parpadean y siguen la
+mirada). Se anima con `<Animal>` + `PoseAnimal`, no con `<Stickman>` (ver punto 6).
 Después `npm run ficha` y mira las 5 fotos: cada personaje sale con su forma de cabeza y su cara.
 Nunca copies el personaje de otro canal.

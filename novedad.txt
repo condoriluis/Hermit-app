@@ -1,1 +1,1 @@
-Hermit 0.7.3: proyectos para agrupar tus hilos, un estudio de imágenes que crea y edita por zonas sin abrir chat, y dictado por micrófono con tope diario — todo lo de antes sigue igual
+Hermit 0.7.5: personajes con cuerpo real y animales de cuatro patas en stickman, y tus imágenes ahora se vuelven videos con música — todo lo de antes sigue igual

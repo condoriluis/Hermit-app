@@ -9,6 +9,10 @@ import { createPortal } from 'react-dom'
  */
 export function Confirm(props: {
   title: string
+  /** `grande`: para lo que se ve mejor con más ancho (la vista previa de «Pasar a video»). */
+  grande?: boolean
+  /** Mientras trabaja, el texto del botón de acción («Renderizando…»); sin él, queda el de `action`. */
+  ocupado?: string
   children: ReactNode
   action: string
   danger?: boolean
@@ -19,21 +23,22 @@ export function Confirm(props: {
   onConfirm(): Promise<unknown>
   onClose(): void
 }) {
-  const [busy, setBusy] = useState(false)
+  const [cual, setCual] = useState<'main' | 'otra' | null>(null)
+  const busy = cual !== null
   const [error, setError] = useState('')
 
   const otraAccion = props.otraAccion
 
-  async function confirm(ejecutar: () => Promise<unknown>) {
+  async function confirm(clave: 'main' | 'otra', ejecutar: () => Promise<unknown>) {
     if (busy) return
-    setBusy(true)
+    setCual(clave)
     setError('')
     try {
       await ejecutar()
       props.onClose()
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
-      setBusy(false)
+      setCual(null)
     }
   }
 
@@ -47,9 +52,10 @@ export function Confirm(props: {
 
   return createPortal(
     <div className="modal-backdrop" onClick={() => !busy && props.onClose()}>
-      <div className="modal" role="dialog" aria-modal aria-label={props.title} onClick={(e) => e.stopPropagation()}>
+      <div className={`modal${props.grande ? ' grande' : ''}`} role="dialog" aria-modal aria-label={props.title} onClick={(e) => e.stopPropagation()}>
         <h2>{props.title}</h2>
         <div className="modal-body">{props.children}</div>
+        {busy && <div className="modal-progreso" />}
         {error && <p className="bad small">{error}</p>}
         <div className="modal-actions">
           <button className="ghost" disabled={busy} onClick={props.onClose} autoFocus={props.enfocarCancelar}>
@@ -60,11 +66,13 @@ export function Confirm(props: {
               {props.otra.texto}
             </button>
           )}
-          <button className={props.danger ? 'primary danger' : 'primary'} disabled={busy} onClick={() => void confirm(props.onConfirm)} autoFocus={!props.enfocarCancelar}>
-            {props.action}
+          <button className={props.danger ? 'primary danger' : 'primary'} disabled={busy} onClick={() => void confirm('main', props.onConfirm)} autoFocus={!props.enfocarCancelar}>
+            {cual === 'main' && <span className="btn-spinner" aria-hidden="true" />}
+            {cual === 'main' && props.ocupado ? props.ocupado : props.action}
           </button>
           {otraAccion && (
-            <button className="primary danger" disabled={busy} onClick={() => void confirm(otraAccion.ejecutar)}>
+            <button className="primary danger" disabled={busy} onClick={() => void confirm('otra', otraAccion.ejecutar)}>
+              {cual === 'otra' && <span className="btn-spinner" aria-hidden="true" />}
               {otraAccion.etiqueta}
             </button>
           )}

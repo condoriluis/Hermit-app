@@ -19,7 +19,7 @@ import { FalloNavegador, generarEnFlow, leerSaldo, NoArranco, paginaFlow, ponerA
 import type { PromptPreparado, registroDeImagen } from './hilo-imagen.ts'
 import { generarImagenGemini, LimiteGemini, paginaGemini } from './gemini.ts'
 import { generarEnVids, paginaVids } from './vids.ts'
-import { imagenAVideo } from '../video-de-imagen.ts'
+import { imagenAVideo, MODOS_IMAGEN_VIDEO, previaMusica, SEGUNDOS_VIDEO, segundosVideo } from '../video-de-imagen.ts'
 
 /**
  * Las imágenes (Nano Banana) y los videos (Veo) de Google Flow, en las cuentas de Google del usuario, como los generaría
@@ -1061,13 +1061,36 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio) {
       void procesarEstudio()
       return json(res, 200, actual)
     }
+    // La música que sonaría en su video, para escucharla antes de «Pasar a video».
+    if (path === '/api/flow/estudio/musica' && metodo === 'GET') {
+      const id = new URL(req.url ?? path, 'http://localhost').searchParams.get('id') ?? ''
+      if (!ID_IMAGEN.test(id)) return json(res, 400, { error: 'Esa imagen no existe.' })
+      const fuente = join(estudio, `${id}.jpg`)
+      if (!existsSync(fuente)) return json(res, 404, { error: 'Esa imagen ya no está.' })
+      const seg = new URL(req.url ?? path, 'http://localhost').searchParams.get('seg')
+      const wav = await previaMusica(fuente, seg === null ? undefined : Number(seg)).catch(() => undefined)
+      if (!wav) return json(res, 404, { error: 'No pude generar la música.' })
+      const bytes = await readFile(wav)
+      res.writeHead(200, { 'Content-Type': 'audio/wav', 'Content-Length': bytes.length, 'Cache-Control': 'no-cache' })
+      res.end(bytes)
+      return true
+    }
     // «Pasar a video» en la galería del estudio: la imagen se vuelve un video de 6 s con acercamiento suave
     // (`imagenAVideo`) en `data/imagenes/videos/<slug>/` —su mp4, su copia y el `.txt` que el agente lee para escribirle
     // el texto de las redes— y entra en «Mis videos» como pieza de la card `imagenes` (su `videosExtra`). Si ya se pasó,
-    // se rehace en su misma carpeta.
+    // se rehace en su misma carpeta. `musica: false` lo saca sin sonido.
     if (path === '/api/flow/estudio/video' && metodo === 'POST') {
-      const { id } = await cuerpo<{ id?: unknown }>(req)
+      const { id, musica, pista, segundos, modo, volumen } = await cuerpo<{ id?: unknown; musica?: unknown; pista?: unknown; segundos?: unknown; modo?: unknown; volumen?: unknown }>(req)
       if (typeof id !== 'string' || !ID_IMAGEN.test(id)) return json(res, 400, { error: 'Esa imagen no existe.' })
+      if (segundos !== undefined && (typeof segundos !== 'number' || !Number.isFinite(segundos) || segundos < SEGUNDOS_VIDEO.min || segundos > SEGUNDOS_VIDEO.max)) {
+        return json(res, 400, { error: `La duración va de ${SEGUNDOS_VIDEO.min} a ${SEGUNDOS_VIDEO.max} segundos.` })
+      }
+      if (modo !== undefined && (typeof modo !== 'number' || !Number.isInteger(modo) || modo < 0 || modo >= MODOS_IMAGEN_VIDEO.length)) {
+        return json(res, 400, { error: 'Ese movimiento no existe.' })
+      }
+      if (volumen !== undefined && (typeof volumen !== 'number' || !Number.isFinite(volumen) || volumen < 0 || volumen > 100)) {
+        return json(res, 400, { error: 'El volumen va de 0 a 100.' })
+      }
       const fuente = join(estudio, `${id}.jpg`)
       if (!existsSync(fuente)) return json(res, 404, { error: 'Esa imagen ya no está.' })
       const meta = (await leerImagenEstudio(`${id}.json`)) ?? ({} as Partial<ImagenEstudio>)
@@ -1093,7 +1116,7 @@ export function flow(app: string, google: Google, motores?: MotoresEstudio) {
       const estilo = typeof meta.estilo === 'string' && Object.hasOwn(ESTILOS_IMAGEN, meta.estilo) ? ESTILOS_IMAGEN[meta.estilo as EstiloImagen].nombre : ''
       guardar(join(carpeta, `${slug}.txt`), `Imagen: ${id}\nPrompt: ${meta.prompt ?? ''}\nEstilo: ${estilo}\nModelo: ${meta.modelo ?? ''}\nFormato: ${meta.formato ?? ''}\n`)
       try {
-        return json(res, 200, { ok: true, video: await imagenAVideo(fuente, join(carpeta, `${slug}-video.mp4`)) })
+        return json(res, 200, { ok: true, video: await imagenAVideo(fuente, join(carpeta, `${slug}-video.mp4`), { conMusica: musica !== false, pista: typeof pista === 'string' ? pista : undefined, segundos: segundosVideo(segundos as number | undefined), modo: modo as number | undefined, volumen: volumen as number | undefined }) })
       } catch (err) {
         return json(res, 500, { error: `No pude pasar la imagen a video: ${err instanceof Error ? err.message : String(err)}` })
       }

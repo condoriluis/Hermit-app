@@ -53,7 +53,8 @@
         "fase": "entrega"
       }
     ],
-    "muestra": "estilos/video-explicativo.webp"
+    "muestra": "estilos/video-explicativo.webp",
+    "musicaPistas": true
   },
   {
     "id": "video-stickman",

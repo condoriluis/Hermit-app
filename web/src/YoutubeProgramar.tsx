@@ -37,6 +37,8 @@ export function YoutubeLote({ videos, cardId }: { videos: VideoHecho[]; cardId?:
     return () => clearInterval(t)
   }, [trabajando, cardId])
   if (!videos.length) return null
+  // Sin videos horizontales (`videos` del catálogo) no hay nada que revisar ni programar: la barra no sale.
+  if (datos && !datos.videos.length) return null
   const pendientes = datos?.videos.filter((v) => !bloqueado(v)) ?? []
   const programados = datos?.videos.filter((v) => v.subida?.estado === 'programado') ?? []
   return <>

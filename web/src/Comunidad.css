@@ -307,3 +307,8 @@
 .com-votar-fila b { color: var(--muted); font-variant-numeric: tabular-nums; }
 .com-votar li button.on .com-votar-fila b { color: var(--accent); }
 .com-votar-barra { height: 4px; border-radius: 99px; background: linear-gradient(90deg, var(--accent) var(--parte, 0%), var(--panel-2) 0); }
+/* La meta ya lista: palomita y «Lista», sin votos ni botón. */
+.com-votar-hecha { display: block; padding: 9px 11px; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); font-size: 13px; }
+.com-votar-hecha .com-votar-fila > span:first-child { display: inline-flex; align-items: center; gap: 7px; }
+.com-votar-hecha .ico { width: 14px; height: 14px; color: var(--accent); }
+.com-votar-hecha em { color: var(--accent); font-size: 11px; font-style: normal; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }

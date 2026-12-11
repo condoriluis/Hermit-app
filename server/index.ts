@@ -25,6 +25,7 @@ import { cancelarOpenCode, conectandoOpenCode, conectarOpenCode, cuentaOpenCode,
 import { articulos } from './articulos.ts' // dónde publica la card de artículos
 import { enlacesApi } from './enlaces.ts' // tarjeta de los enlaces
 import { cerrarVigilantesOciosos, esperaDe, etapasApi, folderOf, imagenPieza, mismaCwd, piezasApi, queFalta, videosDe } from './etapas.ts' // panel de etapas; `videosDe`, de comunidad
+import { CARPETA_MUSICA } from './video-de-imagen.ts'
 import { cerrarMotoresOciosos } from './motor.ts'
 import { modelos3d } from './modelos3d.ts' // modelos 3D
 import { modelos3dAcciones } from './modelos3d-acciones.ts' // modelos 3D
@@ -92,6 +93,9 @@ process.env.HERMIT_PROCESOS ??= process.env.HERMIT_PROCESOS
 // Y aquí las skills (`video-base`, la suya).
 process.env.HERMIT_SKILLS ??= SKILLS
 process.env.HERMIT_SKILLS ??= SKILLS
+// Y la biblioteca de música (`data/musica/`): los agentes la ven si el usuario pide una pista en el chat.
+process.env.HERMIT_MUSICA ??= CARPETA_MUSICA
+process.env.HERMIT_MUSICA ??= process.env.HERMIT_MUSICA
 // Y aquí, este servidor: el MCP de la voz (`server/voz/mcp.mjs`) y los scripts que piden algo a Hermit.
 process.env.HERMIT_URL = `http://127.0.0.1:${PORT}`
 process.env.HERMIT_URL = process.env.HERMIT_URL

@@ -3,6 +3,7 @@ import { deTipo, type Card, type ImagenHecha, type SessionMeta } from '../../sha
 import { api } from './api'
 import { Confirm } from './Confirm'
 import { Icono } from './Iconos'
+import { PasarVideo } from './PasarVideo'
 import { Galeria, Rejilla, usePiezas } from './Piezas'
 import { toast } from './Toast'
 
@@ -16,6 +17,8 @@ type Forma = 'todas' | 'vertical' | 'horizontal'
 /** La orientación de una imagen por su tamaño: vertical, horizontal o cuadrada (queda con las verticales). */
 const orientacion = (w: number, h: number): 'vertical' | 'horizontal' | 'cuadrada' => (h > w * 1.02 ? 'vertical' : w > h * 1.02 ? 'horizontal' : 'cuadrada')
 const escribiendo = (e: Event) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea, select, [contenteditable="true"]')
+/** El nombre del archivo de una ruta (con \ o con /): el mismo con el que el servidor elige el movimiento del video. */
+const base = (ruta: string) => ruta.split(/[\\/]/).pop() ?? ruta
 
 export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'Mis imágenes' }: { cards: Card[]; sessions: SessionMeta[]; ocultarVacia?: boolean; titulo?: string }) {
   const { datos, error } = usePiezas(cards, sessions)
@@ -46,6 +49,8 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
   const [pasando, setPasando] = useState(false)
   const [fallo, setFallo] = useState('')
+  // Antes de pasar a video se pregunta duración y música; con una sola imagen se ve su movimiento y se escucha.
+  const [videoDe, setVideoDe] = useState<{ rutas: string[] } | null>(null)
   const seleccion = imagenes.filter((i) => marcadas.has(i.ruta) && sinVideo.has(i.ruta))
   const marcar = (ruta: string, on: boolean) => setMarcadas((s) => {
     const n = new Set(s)
@@ -55,13 +60,21 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   })
   const marcarTodas = (on: boolean) => setMarcadas(on ? new Set(enForma.filter((i) => sinVideo.has(i.ruta)).map((i) => i.ruta)) : new Set())
   const todas = enForma.filter((i) => sinVideo.has(i.ruta)).length > 0 && enForma.filter((i) => sinVideo.has(i.ruta)).every((i) => marcadas.has(i.ruta))
-  const pasarMarcadas = async () => {
+  const pasarMarcadas = async (opcion: { conMusica: boolean; segundos: number; volumen?: number; pista?: string; pistas?: (string | undefined)[]; modo?: number; modos?: (number | undefined)[] }) => {
+    const rutas = videoDe?.rutas ?? seleccion.map((i) => i.ruta)
+    const porRuta = new Map(imagenes.map((i) => [i.ruta, i]))
+    // `modos` va alineado con las `muestras` del diálogo: las rutas que tienen imagen, en su mismo orden.
+    const pares: { ruta: string; i: (typeof imagenes)[number] }[] = []
+    for (const ruta of rutas) {
+      const i = porRuta.get(ruta)
+      if (i) pares.push({ ruta, i })
+    }
     setPasando(true)
     setFallo('')
     let hechas = 0
-    for (const i of seleccion) {
+    for (const [k, { ruta, i }] of pares.entries()) {
       try {
-        await api('/api/piezas/video', { ruta: i.ruta })
+        await api('/api/piezas/video', { ruta, musica: opcion.conMusica, pista: opcion.pistas?.[k] ?? opcion.pista, segundos: opcion.segundos, volumen: opcion.volumen, modo: opcion.modos?.[k] ?? opcion.modo })
         marcar(i.ruta, false)
         hechas++
       } catch (e) {
@@ -73,7 +86,7 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
       }
     }
     setPasando(false)
-    if (hechas === seleccion.length && hechas)
+    if (hechas === pares.length && hechas)
       toast.success(hechas === 1 ? '1 imagen pasada a video' : `${hechas} imágenes pasadas a video`, { descripcion: 'Ya están en «Mis videos» para programarlas en tus redes.' })
     dispatchEvent(new Event('hermit-videos'))
   }
@@ -107,8 +120,8 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
           <button
             className={`mis-ritmo${seleccion.length ? ' on' : ''}`}
             disabled={pasando || !seleccion.length}
-            title="Cada una se vuelve un video de 6 s con acercamiento suave, y aparece en «Mis videos» para programarla en tus redes"
-            onClick={() => void pasarMarcadas()}
+            title="Cada una se vuelve un video con acercamiento suave —de 5 a 20 s, con o sin música— y aparece en «Mis videos» para programarla en tus redes"
+            onClick={() => setVideoDe({ rutas: seleccion.map((i) => i.ruta) })}
           >
             <Icono de="video" /> {pasando ? 'Pasando a video…' : `Pasar a video (${seleccion.length})`}
           </button>
@@ -139,6 +152,31 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
       )}
       {/* Sin `key`: la ficha no se desmonta al pasar de una imagen a otra (como la de un modelo 3D); solo cambia la foto y los datos. */}
       {actual && <FotoDialogo imagen={actual} total={enForma.length} cards={cards} onCerrar={() => setViendo(null)} onPaso={pasar} />}
+      {videoDe &&
+        (() => {
+          const una = videoDe.rutas.length === 1 ? imagenes.find((i) => i.ruta === videoDe.rutas[0]) : undefined
+          // En lote, cada imagen con su mini-animación (cada una elige su movimiento por su nombre, como en el mp4).
+          const muestras =
+            videoDe.rutas.length > 1
+              ? videoDe.rutas
+                  .map((ruta) => {
+                    const i = imagenes.find((x) => x.ruta === ruta)
+                    return i ? { src: `/api/piezas/archivo?ruta=${encodeURIComponent(ruta)}&t=${Math.round(i.t)}`, nombre: base(ruta) } : undefined
+                  })
+                  .filter((m): m is { src: string; nombre: string } => !!m)
+              : undefined
+          return (
+            <PasarVideo
+              key={videoDe.rutas.join('|')}
+              titulo={videoDe.rutas.length === 1 ? 'Pasar a video' : `Pasar ${videoDe.rutas.length === 1 ? '1 imagen' : `${videoDe.rutas.length} imágenes`} a video`}
+              muestra={una ? { src: `/api/piezas/archivo?ruta=${encodeURIComponent(una.ruta)}&t=${Math.round(una.t)}`, nombre: base(una.ruta) } : undefined}
+              muestras={muestras}
+              audio={una ? (seg) => `/api/piezas/musica?ruta=${encodeURIComponent(una.ruta)}&seg=${seg}` : undefined}
+              onConfirm={pasarMarcadas}
+              onClose={() => setVideoDe(null)}
+            />
+          )
+        })()}
     </>
   )
   // Incrustada en el estudio (`ocultarVacia`): es una sección más de la página, sin su propia página `.galeria` —
@@ -240,6 +278,7 @@ function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: Image
   const [hecho, setHecho] = useState<string>()
   const [pasando, setPasando] = useState(false)
   const [fallo, setFallo] = useState('')
+  const [opcionesVideo, setOpcionesVideo] = useState(false)
   const video = imagen.video ?? hecho
   const dialogo = useRef<HTMLDivElement>(null)
   const estilo = cards.find((c) => c.id === imagen.cardId)?.title
@@ -287,13 +326,13 @@ function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: Image
   }
   const copiar = () => navigator.clipboard.writeText(imagen.ruta).then(() => setCopiado(true), () => {})
   const copiarPrompt = () => (imagen.prompt ? navigator.clipboard.writeText(imagen.prompt).then(() => setCopiadoPrompt(true), () => {}) : undefined)
-  // La imagen se vuelve un video de 6 s con acercamiento suave (`<nombre>-video.mp4`): entra en «Mis videos» y se
-  // programa en las redes como cualquier video, con su texto y hashtags.
-  const pasarAVideo = async () => {
+  // La imagen se vuelve un video con acercamiento suave (`<nombre>-video.mp4`, de 5 a 20 s): entra en «Mis videos»
+  // y se programa en las redes como cualquier video, con su texto y hashtags. Antes se elige duración y música.
+  const pasarAVideo = async (opcion: { conMusica: boolean; segundos: number; volumen?: number; pista?: string; modo?: number }) => {
     setPasando(true)
     setFallo('')
     try {
-      const r = await api<{ video: string }>('/api/piezas/video', { ruta: imagen.ruta })
+      const r = await api<{ video: string }>('/api/piezas/video', { ruta: imagen.ruta, musica: opcion.conMusica, pista: opcion.pista, segundos: opcion.segundos, volumen: opcion.volumen, modo: opcion.modo })
       setHecho(r.video)
       toast.success('Imagen pasada a video', { descripcion: 'Ya está en «Mis videos» para programarla en tus redes.' })
       dispatchEvent(new Event('hermit-videos'))
@@ -373,12 +412,22 @@ function FotoDialogo({ imagen, total, cards, onCerrar, onPaso }: { imagen: Image
                 Ver su video en Mis videos
               </button>
             ) : (
-              <button className="pieza-accion" disabled={pasando} title="Un video de 6 s con acercamiento suave: aparece en «Mis videos» para programarlo en tus redes" onClick={() => void pasarAVideo()}>
+              <button className="pieza-accion" disabled={pasando} title="Un video con acercamiento suave, de 5 a 20 s y con o sin música: aparece en «Mis videos» para programarlo en tus redes" onClick={() => setOpcionesVideo(true)}>
                 <Icono de="video" />
                 {pasando ? 'Pasando a video…' : 'Pasar a video para redes'}
               </button>
             )}
             {fallo && <p className="bad small">{fallo}</p>}
+            {opcionesVideo && (
+              <PasarVideo
+                key={imagen.ruta}
+                titulo="Pasar a video"
+                muestra={{ src, nombre: base(imagen.ruta) }}
+                audio={(seg) => `/api/piezas/musica?ruta=${encodeURIComponent(imagen.ruta)}&seg=${seg}`}
+                onConfirm={pasarAVideo}
+                onClose={() => setOpcionesVideo(false)}
+              />
+            )}
             <button className="pieza-accion" onClick={copiar}>
               <Icono de={copiado ? 'palomita' : 'copiar'} />
               {copiado ? 'Copiada' : 'Copiar ruta'}

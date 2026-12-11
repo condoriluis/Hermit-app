@@ -187,7 +187,9 @@ Las reglas de lo que se ve en las tarjetas: [`CINE.md`](CINE.md), al final.
 
 1. **En un solo mensaje**: `python -B -X utf8 <skill>/scripts/nuevo.py <carpeta>` (con `--formato horizontal` si
    toca, `--marca <nombre>` si el mensaje trae la línea `Marca:` y `--musica` si trae `Música: de fondo`: `final.py`
-   le pone entonces música sintetizada bajo la voz, que baja sola al hablar; `--imagenes chatgpt` o `--imagenes "<modelo>"`
+   le pone entonces música bajo la voz, que baja sola al hablar — la sintetizada, o la pista que `src/datos/musica.json`
+   nombre en `{"pista": "<ruta>"}`: si la línea `Música:` trae una pista concreta, su ruta va entre paréntesis y va ahí;
+   si es `Música: ninguna`, no pases `--musica` (el video sale sin música); `--imagenes chatgpt` o `--imagenes "<modelo>"`
    si trae `Imágenes: con ChatGPT…` o `Imágenes: genéralas en Google Flow con <modelo>…`, y un `--adjunta <ruta>` por
    cada `Imagen adjunta:`: `hacer.py` genera entonces la portada con eso, de fondo mientras renderiza; no la hagas tú)
    en segundo plano (con `run_in_background`);

@@ -32,11 +32,11 @@ import { CLAVE, EQUIPO, cupo, esFundador, liberar, type Env, type Fila, Rechazo,
 export const CATEGORIAS: CategoriaComunidad[] = ['general', 'hice', 'ayuda', 'mejoras', 'anuncios']
 
 /** Las metas del roadmap que se votan: las mismas de myhermit.vercel.app («Lo que viene»). Si cambian allá, cambian aquí. */
-export const METAS = [
+export const METAS: { id: string; titulo: string; hecha?: boolean }[] = [
   { id: 'firma', titulo: 'Hermit firmada por Apple' },
-  { id: 'youtube', titulo: 'Publicar en YouTube' },
+  { id: 'youtube', titulo: 'Publicar en YouTube', hecha: true },
   { id: 'meta', titulo: 'Publicar en Instagram y Facebook' },
-  { id: 'tiktok', titulo: 'Publicar en TikTok' },
+  { id: 'tiktok', titulo: 'Publicar en TikTok', hecha: true },
   { id: 'tienda', titulo: 'La tienda de estilos' }
 ]
 /** La clave del creador en `miembros`. */
@@ -127,7 +127,9 @@ export async function comunidad(req: Request, env: Env, url: URL): Promise<Respo
   if (ruta === '/comunidad/perfil' && req.method === 'POST') return json(await perfil(env, yo, await cuerpo(req)))
   if (ruta === '/comunidad/roadmap' && req.method === 'POST') {
     const meta = String((await cuerpo(req)).meta ?? '')
-    if (!METAS.some((m) => m.id === meta)) throw new Rechazo(400, 'Esa meta no está en el roadmap.')
+    const elegida = METAS.find((m) => m.id === meta)
+    if (!elegida) throw new Rechazo(400, 'Esa meta no está en el roadmap.')
+    if (elegida.hecha) throw new Rechazo(400, 'Esa meta ya está lista.')
     await env.DB.prepare('INSERT INTO votos (miembro, meta, creado) VALUES (?, ?, ?) ON CONFLICT (miembro) DO UPDATE SET meta = excluded.meta, creado = excluded.creado')
       .bind(yo.id, meta, new Date().toISOString())
       .run()

@@ -355,7 +355,7 @@ export function Comunidad() {
               </span>
             </div>
           </div>
-          {feed && <Votar roadmap={feed.roadmap} fundador={feed.yo.insignia === 'fundador'} onVoto={(roadmap) => setFeed((f) => f && { ...f, roadmap })} />}
+          {feed && <Votar roadmap={feed.roadmap} onVoto={(roadmap) => setFeed((f) => f && { ...f, roadmap })} />}
         </aside>
       </div>
 

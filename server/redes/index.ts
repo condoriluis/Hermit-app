@@ -52,6 +52,8 @@ export interface ModuloRed {
   nombre: string
   /** La página donde se inicia sesión, en el navegador de las redes. Sin ella, la red va por su API y se conecta con `token`. */
   login?: string
+  /** La página de la red para gestionar a mano lo programado (TikTok Studio), con el nombre del botón. Sin ella, la red no lo ofrece. */
+  abrir?: { url: string; nombre: string }
   /** Hasta cuántos días antes deja programar la red. Lo que cae más lejos espera en la cola, sin error, hasta que entre. */
   horizonteDias?: number
   /**
@@ -854,7 +856,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
               iniciando: iniciando.has(`tiktok:${c.id}`) || undefined,
               enEdge: enGoogle(c.id) || undefined
             }))
-            return { id: r.id, nombre: r.nombre, cuenta: null, cuentas, ritmo: datos.ritmo, token: false, sinSesion: cuentas.some((c) => c.sinSesion) || undefined }
+            return { id: r.id, nombre: r.nombre, cuenta: null, cuentas, ritmo: datos.ritmo, token: false, sinSesion: cuentas.some((c) => c.sinSesion) || undefined, pagina: r.abrir?.nombre }
           }
           const k = r.id
           return {
@@ -917,7 +919,7 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       return json(res, 200, { ok: true })
     }
 
-    const r = /^\/api\/redes\/(\w+)\/(conectar|soltar|token)$/.exec(path)
+    const r = /^\/api\/redes\/(\w+)\/(conectar|soltar|token|abrir)$/.exec(path)
     const red = r && REDES.find((x) => x.id === r[1])
     const que = r?.[2]
     if (red?.token && post && que === 'token') {
@@ -964,6 +966,13 @@ export function redes(app: string, sessions: Sessions, cards: () => Card[], avis
       iniciando.delete(k)
       if (deLaApp(id) && !trabajando.has(k)) await navegador(app, undefined, id).then(() => soltar(id), () => {})
       return json(res, 200, { ok: true })
+    }
+    // La página de gestión de la red (TikTok Studio), en el navegador de esa cuenta: para corregir a mano lo programado.
+    if (red?.abrir && post && que === 'abrir') {
+      const cid = await cuentaPedida()
+      const page = await pestana(await navegador(app, red.abrir.url, cid))
+      await page.goto(red.abrir.url, { waitUntil: 'domcontentloaded' }).catch(() => {})
+      return json(res, 200, { ok: true, enLaApp: deLaApp(cid), cuenta: cid })
     }
 
     const e = /^\/api\/redes\/estilos\/([\w-]+)$/.exec(path)

@@ -105,6 +105,9 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
   // El hilo de la página que se conecta: la principal o la de su cuenta (`redes:<cuenta>`), para el panel y el globo.
   const hiloDe = (cuenta?: string) => (cuenta && cuenta !== 'principal' ? `${NAVEGADOR_REDES}:${cuenta}` : NAVEGADOR_REDES)
   useEffect(() => onIniciando?.(enLaApp, enLaApp ? hiloDe(conectando?.cuenta) : undefined), [enLaApp, conectando?.cuenta])
+  // La página de gestión (TikTok Studio) también se muestra en el panel: es lo mismo que iniciar sesión, un rato en el
+  // navegador de la red.
+  const verPanel = (hilo: string) => onIniciando?.(true, hilo)
 
   /** La cuenta (o la red de una sola) de la que se está hablando, en la lista recién leída. */
   function cuentaDe(rs: Red[], c: { red: RedId; cuenta?: string }) {
@@ -149,6 +152,7 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
             conectando={conectando?.red === r.id ? (conectando.cuenta ?? null) : null}
             donde={conectando?.red === r.id ? (donde ?? 'abriendo') : null}
             onConectar={(cuenta) => conectar(r, cuenta)}
+            onPanel={verPanel}
             onAgregar={() =>
               api<{ cuenta: { id: string; nombre: string | null } }>('/api/redes/cuentas', { red: r.id }).then(
                 (c) => {
@@ -201,6 +205,8 @@ function CuentasRed(props: {
   conectando: string | null
   donde: 'abriendo' | 'app' | 'edge' | null
   onConectar(cuenta: string): void
+  /** La página de la cuenta se abrió en el navegador de la app: que Opciones enseñe su panel. */
+  onPanel(hilo: string): void
   onAgregar(): void
   onQuitar(cuenta: string): void
   sinVideo: Publicacion[]
@@ -218,6 +224,7 @@ function CuentasRed(props: {
           cuenta={c}
           conectando={props.conectando === c.id ? (props.donde ?? 'abriendo') : null}
           onConectar={() => props.onConectar(c.id)}
+          onPanel={props.onPanel}
           onQuitar={() => props.onQuitar(c.id)}
           sinVideo={props.sinVideo.filter((p) => (p.cuenta ?? null) === c.id)}
           onCambio={props.onCambio}
@@ -336,6 +343,8 @@ function RedFila(props: {
   cuenta?: CuentaRed
   conectando: 'abriendo' | 'app' | 'edge' | null
   onConectar(): void
+  /** La página de gestión se abrió en el navegador de la app: que Opciones enseñe su panel. */
+  onPanel?(hilo: string): void
   onCuenta?(cuenta: string | null): void
   onNube?(): void
   onQuitar?(): void
@@ -376,11 +385,26 @@ function RedFila(props: {
         : ''
   const opciones = [
     ...(sesion ? [{ value: 'perfil', label: 'Ver perfil ↗' }] : []),
+    ...(red.pagina ? [{ value: 'abrir', label: `Abrir ${red.pagina}` }] : []),
     { value: 'cambiar', label: sesion ? 'Cambiar de cuenta' : 'Conectar' },
     ...(props.onQuitar ? [{ value: 'quitarCuenta', label: 'Quitar cuenta' }] : red.token ? [{ value: 'quitar', label: 'Quitar' }] : []),
   ]
   function elegir(que: string) {
     if (que === 'perfil' && sesion) window.open(PERFIL[red.id](sesion.replace(/^@/, '')), '_blank', 'noreferrer')
+    // La página de gestión (TikTok Studio) abre en el navegador de ESA cuenta: en la app, su panel a la derecha; en
+    // Edge, su ventana. Así se corrige a mano lo programado sin cambiar de sesión.
+    if (que === 'abrir')
+      api<{ enLaApp: boolean; cuenta?: string }>(`/api/redes/${red.id}/abrir`, props.cuenta ? { cuenta: props.cuenta.id } : {}).then(
+        (r) => {
+          if (r.enLaApp) {
+            const cid = r.cuenta ?? props.cuenta?.id
+            const hilo = cid && cid !== 'principal' ? `redes:${cid}` : NAVEGADOR_REDES
+            abrirNavegador(hilo, true)
+            props.onPanel?.(hilo)
+          }
+        },
+        (e) => setError(e.message)
+      )
     if (que === 'cambiar') conectar()
     if (que === 'quitar') guardar(null)
     if (que === 'quitarCuenta') setQuitar(true)

@@ -221,6 +221,16 @@ export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando:
   // Mientras se arrastra un borde: se guarda al soltar.
   const [arrastre, setArrastre] = useState<PantallaNavegador | null>(null)
   const [fila, setFila] = useState(false)
+  // La página a toda la ventana (el panel fijo encima de todo); Escape sale, como en cualquier pantalla completa.
+  const [lleno, setLleno] = useState(false)
+  useEffect(() => {
+    if (!lleno) return
+    const salir = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape' && !(ev.target instanceof HTMLInputElement)) setLleno(false)
+    }
+    addEventListener('keydown', salir)
+    return () => removeEventListener('keydown', salir)
+  }, [lleno])
   const pantalla = arrastre ?? guardada ?? null
   const conFila = !redes && (fila || !!guardada)
 
@@ -345,7 +355,7 @@ export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando:
 
   return (
     <section
-      className={`navegador${e?.cargando ? ' cargando' : ''}`}
+      className={`navegador${e?.cargando ? ' cargando' : ''}${lleno ? ' navegador-lleno' : ''}`}
       aria-label="Navegador del hilo"
       style={anchoPanel ? ({ '--navegador-ancho': `${anchoPanel}px` } as CSSProperties) : undefined}
     >
@@ -408,6 +418,9 @@ export function PanelNavegador({ hilo, trabajando }: { hilo: string; trabajando:
         )}
         <button className="navegador-boton" disabled={!e?.url} title="Abrir en tu navegador" onClick={() => hacer('fuera')}>
           <Icono de="fuera" />
+        </button>
+        <button className={`navegador-boton${lleno ? ' on' : ''}`} title={lleno ? 'Salir de pantalla completa (Esc)' : 'Pantalla completa'} onClick={() => setLleno(!lleno)}>
+          <Icono de={lleno ? 'restaurar' : 'maximizar'} />
         </button>
         <button className="navegador-boton" title="Esconder el navegador" onClick={() => abrirNavegador(hilo, false)}>
           <Icono de="cerrar" />

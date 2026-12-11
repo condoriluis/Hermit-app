@@ -24,6 +24,7 @@ import { MisImagenes } from './MisImagenes'
 import { EstudioImagenes } from './EstudioImagenes'
 import { MisPresentaciones } from './MisPresentaciones'
 import { Modelos3D } from './Modelos3D' // modelos 3D
+ // la biblioteca de música
 import { abrirPublicacion, Comunidad } from './Comunidad' // comunidad
 import { PedirMejora } from './PedirMejora' // comunidad
 import { Icono } from './Iconos'

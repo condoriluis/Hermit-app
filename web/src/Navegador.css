@@ -3,6 +3,9 @@
 .navegador { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--panel); }
 .session-cuerpo > .navegador { flex: 0 0 var(--navegador-ancho, clamp(380px, 48%, 980px)); max-width: min(70%, calc(100% - 360px)); border-left: 1px solid var(--line); }
 .estudio > .navegador { grid-area: centro; }
+/* Pantalla completa: el panel fijo cubre la ventana entera; la página se reacomoda sola al cambiar la caja. */
+.navegador.navegador-lleno { position: fixed; inset: 0; z-index: 45; width: auto; max-width: none; border-left: 0; }
+.navegador.navegador-lleno > .navegador-borde { display: none; }
 /* El borde que ensancha el panel. */
 .navegador-borde { position: absolute; z-index: 1; left: -4px; top: 0; bottom: 0; width: 8px; cursor: col-resize; touch-action: none; }
 .navegador-borde:hover, .navegador-borde:active { background: linear-gradient(to right, transparent 3px, var(--accent) 3px, var(--accent) 5px, transparent 5px); }

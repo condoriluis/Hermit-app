@@ -18,6 +18,7 @@ import { DictadoAdmin } from './DictadoAdmin' // el dictado con Deepgram, solo e
 import { FlowOpciones } from './Flow' // Google Flow
 import { useVoz, VozOpciones } from './Voz' // voz
 import { VENTA } from '../../shared/venta'
+import { Musica } from './Musica' // la biblioteca de música de data/musica
 import { Grupo } from './OpcionesBase'
 import { Agentes, CuentaAgente, CuentaCodex, CuentaOpenCode, OTROS_AGENTES } from './OpcionesCuentas'
 import { useRequisitos, Herramientas } from './OpcionesRequisitos'
@@ -46,7 +47,7 @@ export function Opciones({ creador, onDone, seccion: inicial }: { creador: boole
   )
 }
 
-type Seccion = 'redes' | 'agentes' | 'voz' | 'flow' | 'articulos' | 'llaves' | 'dictado' | 'radar' | 'avisos' | 'equipo' | 'herramientas' | 'apoyo' | 'ayuda'
+type Seccion = 'redes' | 'agentes' | 'voz' | 'flow' | 'articulos' | 'llaves' | 'dictado' | 'musica' | 'radar' | 'avisos' | 'equipo' | 'herramientas' | 'apoyo' | 'ayuda'
 
 function Ajustes({ creador, onDone, iniciando, hiloIniciando, onIniciando, seccion: inicial }: { creador: boolean; onDone(): void; iniciando: boolean; hiloIniciando?: string; onIniciando(si: boolean, hilo?: string): void; seccion?: string }) {
   const req = useRequisitos(true)
@@ -57,6 +58,7 @@ function Ajustes({ creador, onDone, iniciando, hiloIniciando, onIniciando, secci
     { id: 'agentes', nombre: 'Agentes', icono: 'usuario' },
     { id: 'voz', nombre: 'Voz', icono: 'microfono' },
     { id: 'flow', nombre: 'Google Flow', icono: 'play' },
+    { id: 'musica', nombre: 'Música', icono: 'musica' },
     ...(!VENTA || creador ? [{ id: 'articulos' as const, nombre: 'Artículos', icono: 'documento' as const }] : []),
     ...(!VENTA || creador ? [{ id: 'llaves' as const, nombre: 'Llaves de API', icono: 'codigo' as const }] : []),
     ...(!VENTA || creador ? [{ id: 'dictado' as const, nombre: 'Dictado', icono: 'microfono' as const }] : []),
@@ -134,6 +136,7 @@ function Ajustes({ creador, onDone, iniciando, hiloIniciando, onIniciando, secci
                 <FlowOpciones voz={voz} />
               </Grupo>
             )}
+            {seccion === 'musica' && <Musica />}
             {seccion === 'articulos' && (!VENTA || creador) && (
               <Grupo titulo="Artículos" nota="La card «Artículo para tu blog» escribe y publica en el blog que conectes aquí: solo pide la dirección y la llave. Las llaves se quedan en tu usuario de esta computadora, no en la app.">
                 <ArticulosOpciones />

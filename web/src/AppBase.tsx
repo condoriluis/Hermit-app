@@ -57,6 +57,7 @@ export function readHash(): View {
   if (kind === 'mis-presentaciones') return { kind: 'galeria', tipo: 'presentacion' }
   if (kind === 'imagenes') return { kind: 'imagenes', imagenId: id === 'editar' ? apartado : undefined }
   if (kind === 'modelos-3d') return { kind: 'modelos3d' } // modelos 3D
+  if (kind === 'musica') return { kind: 'opciones', seccion: 'musica' } // la biblioteca vive en Opciones
   if (kind === 'comunidad' || kind === 'mejoras') return { kind: 'comunidad' } // comunidad (antes, Mejoras)
   return { kind: 'new', cardId: kind === 'new' ? id : undefined }
 }

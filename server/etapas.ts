@@ -11,7 +11,7 @@ import { motorDe, servirMotor, servirOnda } from './motor.ts'
 import { rutaPythonHermit } from './requisitos.ts'
 import { carpetaSkill, SKILLS } from './skills.ts'
 import { tamImagen } from './tamano-imagen.ts'
-import { imagenAVideo, imagenDe, videoListo } from './video-de-imagen.ts'
+import { archivoDePista, CARPETA_MUSICA, imagenAVideo, imagenDe, MODOS_IMAGEN_VIDEO, pistasDeBiblioteca, ponerCategoria, previaMusica, previaPista, SEGUNDOS_VIDEO, segundosVideo, subirPista, videoListo } from './video-de-imagen.ts'
 import type { Sessions } from './sessions.ts'
 import { anotar } from './telemetria.ts'
 
@@ -306,13 +306,60 @@ export async function piezasApi(
     }
     return json(res, 200, { ok: true })
   }
-  // «Pasar a video» en «Mis imágenes»: la imagen se convierte en `<nombre>-video.mp4` (6 s, acercamiento suave), que
-  // entra en «Mis videos» y se programa en las redes como cualquier video. Se rehace si ya había uno.
-  if (url.pathname === '/api/piezas/video' && req.method === 'POST') {
-    const { ruta = '' } = await cuerpo<{ ruta?: string }>(req)
+  // La biblioteca de música de `data/musica/` para «Pasar a video»: la lista, y la previa de una pista recortada a
+  // los segundos elegidos (lo que sonaría en el video).
+  if (url.pathname === '/api/musica' && req.method === 'GET') return json(res, 200, { pistas: await pistasDeBiblioteca(), carpeta: CARPETA_MUSICA })
+  if (url.pathname === '/api/musica/previa' && req.method === 'GET') {
+    const wav = await previaPista(url.searchParams.get('pista') ?? '', Number(url.searchParams.get('seg') ?? '')).catch(() => undefined)
+    if (!wav) return json(res, 404, { error: 'Esa pista no está.' })
+    return servir(req, res, wav, 'no-cache')
+  }
+  // El archivo entero de una pista, para la página «Música».
+  if (url.pathname === '/api/musica/sonido' && req.method === 'GET') {
+    const ruta = archivoDePista(url.searchParams.get('pista') ?? '')
+    if (!ruta) return json(res, 404, { error: 'Esa pista no está.' })
+    return servir(req, res, ruta, 'no-cache')
+  }
+  // «Añadir música» en Opciones → Música: el archivo (cuerpo crudo, como `/api/upload`) cae en `data/musica/`.
+  if (url.pathname === '/api/musica/subir' && req.method === 'POST') {
+    const guardada = await subirPista(req, url.searchParams.get('name') ?? '')
+    if (!guardada) return json(res, 400, { error: 'Sube un audio de verdad (.mp3, .wav, .m4a, .ogg, .aac o .flac), de menos de 100 MB.' })
+    return json(res, 200, { ok: true, pista: guardada })
+  }
+  // La categoría de una pista en Opciones → Música (`data/musica/categorias.json`).
+  if (url.pathname === '/api/musica/categoria' && req.method === 'POST') {
+    let texto = ''
+    for await (const trozo of req) texto += trozo
+    const { pista, categoria } = JSON.parse(texto || '{}') as { pista?: unknown; categoria?: unknown }
+    if (typeof pista !== 'string' || typeof categoria !== 'string' || !ponerCategoria(pista, categoria)) return json(res, 404, { error: 'Esa pista no está.' })
+    return json(res, 200, { ok: true })
+  }
+  // La música que sonaría en el video de esa imagen, para escucharla antes de «Pasar a video».
+  if (url.pathname === '/api/piezas/musica' && req.method === 'GET') {
+    const ruta = url.searchParams.get('ruta') ?? ''
     if (!imagenPieza(cards, sessions, ruta)) return json(res, 404, { error: 'Esa imagen ya no está.' })
+    const seg = url.searchParams.get('seg')
+    const wav = await previaMusica(ruta, seg === null ? undefined : Number(seg)).catch(() => undefined)
+    if (!wav) return json(res, 404, { error: 'No pude generar la música.' })
+    return servir(req, res, wav, 'no-cache')
+  }
+  // «Pasar a video» en «Mis imágenes»: la imagen se convierte en `<nombre>-video.mp4` (de 5 a 20 s, 6 por defecto,
+  // acercamiento suave), que entra en «Mis videos» y se programa en las redes como cualquier video. Se rehace si ya
+  // había uno. `musica: false` lo saca sin sonido; `segundos` elige la duración.
+  if (url.pathname === '/api/piezas/video' && req.method === 'POST') {
+    const { ruta = '', musica, pista, segundos, modo, volumen } = await cuerpo<{ ruta?: string; musica?: boolean; pista?: string; segundos?: number; modo?: number; volumen?: number }>(req)
+    if (!imagenPieza(cards, sessions, ruta)) return json(res, 404, { error: 'Esa imagen ya no está.' })
+    if (segundos !== undefined && (!Number.isFinite(segundos) || segundos < SEGUNDOS_VIDEO.min || segundos > SEGUNDOS_VIDEO.max)) {
+      return json(res, 400, { error: `La duración va de ${SEGUNDOS_VIDEO.min} a ${SEGUNDOS_VIDEO.max} segundos.` })
+    }
+    if (modo !== undefined && (!Number.isInteger(modo) || modo < 0 || modo >= MODOS_IMAGEN_VIDEO.length)) {
+      return json(res, 400, { error: 'Ese movimiento no existe.' })
+    }
+    if (volumen !== undefined && (!Number.isFinite(volumen) || volumen < 0 || volumen > 100)) {
+      return json(res, 400, { error: 'El volumen va de 0 a 100.' })
+    }
     try {
-      return json(res, 200, { ok: true, video: await imagenAVideo(ruta) })
+      return json(res, 200, { ok: true, video: await imagenAVideo(ruta, undefined, { conMusica: musica !== false, pista, segundos: segundosVideo(segundos), modo, volumen }) })
     } catch (err) {
       return json(res, 500, { error: `No pude pasar la imagen a video: ${err instanceof Error ? err.message : String(err)}` })
     }

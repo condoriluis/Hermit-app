@@ -45,10 +45,16 @@ export interface Card {
    */
   voz?: false | { propia: string }
   /**
-   * Sabe ponerle música de fondo bajo la voz (`video-base/scripts/musica.py`): el menú «Voz» deja encenderla y manda la
-   * línea `Música: de fondo` (`lineaMusica`). Apagada si no la eliges; la card recuerda la última elección.
+   * Sabe ponerle música de fondo bajo la voz (`video-base/scripts/musica.py`): el compositor deja elegirla y manda la
+   * línea `Música:` (`lineaMusica`). Apagada si no la eliges; la card recuerda la última elección.
    */
   musica?: true
+  /**
+   * Además de la música sintetizada, acepta una pista concreta de la biblioteca de Hermit (`data/musica/`): el
+   * compositor ofrece «Automática» (la elige el agente según el tema), «Sin música» y cada pista por categoría, y la
+   * línea `Música:` lleva su nombre o su ruta. Sin esto, la música es solo la sintetizada del estilo.
+   */
+  musicaPistas?: true
   /**
    * Su video se arma con clips de Google Flow (`generar_video`, gastan créditos): el compositor deja elegir el modelo
    * en «Clips» y la línea `Duración:` habla de repartir clips de 8 s. Sin esto, la card arma su video con material de
@@ -66,6 +72,15 @@ export interface Card {
    * ni puede abrir un hilo con ella. En desarrollo todo se ve, como siempre.
    */
   soloCreador?: boolean
+}
+
+/** Una pista de la biblioteca de música (`GET /api/musica`): `archivo` es su ruta absoluta, para que el agente la use. */
+export interface PistaMusica {
+  nombre: string
+  titulo: string
+  categoria?: string
+  segundos?: number
+  archivo?: string
 }
 
 /** Un modelo con su esfuerzo. `medido` dice dónde se midió; sin él, es el de por defecto. */
@@ -565,6 +580,8 @@ export interface Red {
   sinSesion?: boolean
   /** Conectándola en la app, fuiste a entrar con Google: eso va en una ventana de Edge, y la sesión pasa sola a la app. */
   enEdge?: boolean
+  /** La página de la red para gestionar lo programado a mano (TikTok Studio), con su nombre para el botón. */
+  pagina?: string
   /** Va por la nube (Instagram) y aún no hay una: primero se monta en tu cuenta de Cloudflare. */
   sinNube?: boolean
   /** Cuándo caduca su token (`Date.now()`), si la red lo dijo; y por qué falló la última renovación, si falló. */
@@ -1338,7 +1355,7 @@ export interface VersionLiberable {
 /** `GET /api/comunidad`: quién eres, los números de la comunidad y una página del feed. */
 /** La votación de qué sigue en el roadmap: cada meta con sus votos (el de un Fundador vale dos) y la que votaste. */
 export interface RoadmapComunidad {
-  metas: { id: string; titulo: string; votos: number }[]
+  metas: { id: string; titulo: string; votos: number; hecha?: boolean }[]
   mio?: string
 }
 

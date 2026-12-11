@@ -10,6 +10,7 @@ import { Dictado } from './Dictado'
 import { EditorImagen } from './EditorImagen'
 import { Icono } from './Iconos'
 import { MisImagenes } from './MisImagenes'
+import { PasarVideo } from './PasarVideo'
 import { toast } from './Toast'
 import './EstudioImagenes.css'
 
@@ -256,12 +257,16 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
     setError('')
     campo.current?.focus()
   }
-  // La imagen se vuelve un video de 6 s con acercamiento suave y aparece en «Mis videos», lista para las redes.
-  const pasarVideo = async (imagen: ImagenEstudio) => {
+  // La imagen se vuelve un video con acercamiento suave y aparece en «Mis videos», lista para las redes. Antes se
+  // eligen duración y música; la galería muestra su movimiento y deja escuchar la música.
+  const [musicaDe, setMusicaDe] = useState<ImagenEstudio | null>(null)
+  const pasarVideo = async (opcion: { conMusica: boolean; segundos: number; volumen?: number; pista?: string; modo?: number }) => {
+    const imagen = musicaDe
+    if (!imagen) return
     setPasandoVideo(imagen.id)
     setFalloVideo('')
     try {
-      await api<{ ok: boolean; video: string }>(`${RUTA}/video`, { id: imagen.id })
+      await api<{ ok: boolean; video: string }>(`${RUTA}/video`, { id: imagen.id, musica: opcion.conMusica, pista: opcion.pista, segundos: opcion.segundos, volumen: opcion.volumen, modo: opcion.modo })
       setVideosHechos((s) => new Set(s).add(imagen.id))
       toast.success('Imagen pasada a video', { descripcion: 'Ya está en «Mis videos» para programarla en tus redes.' })
       dispatchEvent(new Event('hermit-videos'))
@@ -402,7 +407,7 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
               {videosHechos.has(imagen.id) ? (
                 <a className="boton" href="#/mis-videos/imagenes" title="Ya es un video en «Mis videos»: ahí se programa en tus redes">En Mis videos</a>
               ) : (
-                <button type="button" className="boton" disabled={pasandoVideo === imagen.id} title="Un video de 6 s con acercamiento suave: aparece en «Mis videos» para programarlo en tus redes" onClick={() => void pasarVideo(imagen)}>
+                <button type="button" className="boton" disabled={pasandoVideo === imagen.id} title="Un video con acercamiento suave, de 5 a 20 s y con o sin música: aparece en «Mis videos» para programarlo en tus redes" onClick={() => setMusicaDe(imagen)}>
                   {pasandoVideo === imagen.id ? 'Pasando…' : 'Pasar a video'}
                 </button>
               )}
@@ -426,5 +431,15 @@ export function EstudioImagenes({ models, imagenId, abrir, cards, sessions }: { 
       onConfirm={() => borrar(porBorrar, true)} onClose={() => setPorBorrar(undefined)}>
       Se eliminará de tu galería.
     </Confirm>}
+    {musicaDe && (
+      <PasarVideo
+        key={musicaDe.id}
+        titulo="Pasar a video"
+        muestra={{ src: url(musicaDe), nombre: `${musicaDe.id}.jpg` }}
+        audio={(seg) => `${RUTA}/musica?id=${encodeURIComponent(musicaDe.id)}&seg=${seg}`}
+        onConfirm={pasarVideo}
+        onClose={() => setMusicaDe(null)}
+      />
+    )}
   </section>
 }

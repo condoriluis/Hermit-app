@@ -36,6 +36,8 @@ export const tiktok: ModuloRed = {
   id: 'tiktok',
   nombre: 'TikTok',
   login: 'https://www.tiktok.com/login',
+  // Donde se revisa y se corrige lo programado a mano: borrar o cambiar un video ya agendado.
+  abrir: { url: 'https://www.tiktok.com/tiktokstudio/content', nombre: 'TikTok Studio' },
   // Según su documentación, TikTok deja programar de 15 minutos a 10 días antes (blog «Introducing Video Scheduler»).
   horizonteDias: 10,
 

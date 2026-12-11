@@ -57,7 +57,9 @@ quita de la red.
   en un Edge con su perfil (`data/redes/perfil` la principal, `data/redes/perfiles/<id>` las demás), cada uno con el
   puerto CDP que elige (`DevToolsActivePort` en su perfil). Las sesiones son aparte: la de una no vale en la otra.
   `POST /api/redes/tiktok/conectar` abre la página de iniciar sesión en el que toque (`{cuenta}` dice cuál; sin ella, la
-  primera). En la app, Google
+  primera). `POST /api/redes/<red>/abrir` (`{cuenta}`) abre la página de gestión de la red en el navegador de esa cuenta
+  —la que declara `ModuloRed.abrir`, en TikTok, TikTok Studio (`/tiktokstudio/content`)—: para corregir a mano lo
+  programado. En la app se ve en su panel (`redes:<id>`); en Edge, en su ventana. En la app, Google
   rechaza su inicio de sesión («el navegador no es seguro»): si la página va a `accounts.google.com`, Hermit la devuelve
   al login, abre Edge con ese perfil para ese paso y, al ver la cuenta ahí, pasa las cookies de la red a la app y cierra
   Edge (`conGoogle` y `pasarDeEdge`). TikTok Studio pone «¿Salir del sitio?», que la app no contesta y que cancela

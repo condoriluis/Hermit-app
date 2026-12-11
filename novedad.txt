@@ -1,1 +1,1 @@
-Hermit 0.7.5: personajes con cuerpo real y animales de cuatro patas en stickman, y tus imágenes ahora se vuelven videos con música — todo lo de antes sigue igual
+Hermit 0.7.6: tu música en Opciones con categorías y reproductor, y «Pasar a video» completo — una o varias imágenes, 8 movimientos, música por imagen o al azar, volumen y la previa real — todo lo de antes sigue igual

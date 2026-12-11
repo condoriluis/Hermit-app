@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { Card, Marcas, Model, Previa, Serie, SessionMeta, VideoHecho } from '../../shared/types'
+import type { Card, Marcas, Model, PistaMusica, Previa, Serie, SessionMeta, VideoHecho } from '../../shared/types'
 import { esDeVideo } from '../../shared/types'
 import { api } from './api'
 import { CuentaClaude, Requisitos, sinClaudeDe, useCuentasConectadas } from './Opciones'
@@ -15,6 +15,7 @@ import { Composer, Icon, Picker, type Draft } from './Composer'
 import { Segmento } from './Segmento'
 import { nombreDeVoz, SelectorVoz, useVoz, vozPosible } from './Voz' // voz de AI Studio, Fish Audio o ElevenLabs
 import { lineaMusica, lineaVoz } from '../../shared/voz'
+import { SelectorMusica } from './MusicaSelector'
 import { SelectorClips, SelectorImagenes, useChatGPT, useFlow } from './Flow' // Google Flow
 import { useRecordado } from './recordado' // lo último sabido mientras llega el servidor
 import { imagenPosible, lineaClips, lineaImagenes, OPCIONES_CLIPS } from '../../shared/flow'
@@ -194,10 +195,30 @@ export function NewSession(props: {
   const voz = useVoz()
   const [voces, setVoces] = useStored<Record<string, string>>('voz', {})
   const vozElegida = vozPosible(voz.estado, voces[card.id] ?? '') ? voces[card.id] : ''
-  // La música de fondo, en el menú «Voz» de los estilos que la saben poner (`card.musica`): apagada hasta que la
-  // enciendas; la card recuerda la última elección.
-  const [musicas, setMusicas] = useStored<Record<string, boolean>>('musica', {})
-  const musica = !!card.musica && !!musicas[card.id]
+  // La música de fondo, en el compositor de los estilos que la saben poner (`card.musica`): '' es sin música (como
+  // antes, opt-in), 'auto' la elige el agente de la biblioteca y el nombre de una pista la fija (`card.musicaPistas`).
+  // La card recuerda la última elección.
+  const [musicas, setMusicas] = useStored<Record<string, string | boolean>>('musica', {})
+  const guardada = musicas[card.id]
+  const musica = guardada === true ? 'auto' : guardada === false ? '' : (guardada ?? '')
+  // La biblioteca para el selector y para la línea `Música:` (la carpeta y la ruta de cada pista van en ella).
+  const [biblioteca, setBiblioteca] = useState<{ pistas: PistaMusica[]; carpeta: string }>()
+  useEffect(() => {
+    if (!conVideo || !card.musica || !card.musicaPistas) return
+    let vivo = true
+    api<{ pistas: PistaMusica[]; carpeta: string }>('/api/musica').then((r) => vivo && setBiblioteca(r), () => {})
+    return () => {
+      vivo = false
+    }
+  }, [card.id, conVideo])
+  const pistaElegida = biblioteca?.pistas.find((p) => p.nombre === musica)
+  const pedidoMusica = !card.musica
+    ? undefined
+    : musica === ''
+      ? ({ tipo: 'ninguna' } as const)
+      : musica === 'auto' || !pistaElegida
+        ? ({ tipo: 'auto' } as const)
+        : ({ tipo: 'pista', pista: pistaElegida } as const)
   // Las imágenes: con ChatGPT o con un modelo de Google Flow (`Flow.tsx`), según lo que tengas conectado.
   const hayChatGPT = useChatGPT()
   const [imagenes, setImagenes] = useStored<string>('imagenes', '')
@@ -317,7 +338,8 @@ export function NewSession(props: {
                 onChange={(d) => setDuraciones({ ...duraciones, [card.id]: d })}
               />
             )}
-            {conVideo && <SelectorVoz card={card} voz={voz} valor={vozElegida} musica={{ encendida: musica, onCambio: (m) => setMusicas({ ...musicas, [card.id]: m }) }} onCambio={(v) => setVoces({ ...voces, [card.id]: v })} />}
+            {conVideo && <SelectorVoz card={card} voz={voz} valor={vozElegida} onCambio={(v) => setVoces({ ...voces, [card.id]: v })} />}
+            {conVideo && card.musica && <SelectorMusica card={card} pistas={biblioteca?.pistas} valor={musica} onCambio={(v) => setMusicas({ ...musicas, [card.id]: v })} />}
             {conImagenes && <SelectorImagenes valor={imagenElegida} hayChatGPT={hayChatGPT} voz={voz} flow={flow} onCambio={setImagenes} />}
             {conClips && <SelectorClips valor={clipsElegidos} onCambio={(c) => setClips({ ...clips, [card.id]: c })} />}
             {card.lote && enlaces.length > 1 && (
@@ -353,7 +375,7 @@ export function NewSession(props: {
               ? `Duración: ${duracion} (reparte los clips de 8 s y recorta al final; video-base/DURACION.md)`
               : `Duración: ${duracion} (la duración total del video; cómo la usa tu estilo, en video-base/DURACION.md)`),
             conVideo && lineaVoz(card, vozElegida, nombreDeVoz(voz.estado, vozElegida)),
-            conVideo && lineaMusica(card, musica),
+            conVideo && lineaMusica(card, pedidoMusica, biblioteca?.carpeta),
             conImagenes && lineaImagenes(imagenElegida),
             conClips && clipsElegidos && lineaClips(clipsElegidos),
             // El modelo de cada subagente: lo medido, o lo que elegiste en «Avanzado». La skill lo lee aquí.

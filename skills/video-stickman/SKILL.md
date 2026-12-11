@@ -12,12 +12,16 @@ fondo desenfocado, grano). La cámara **nunca se escribe a mano**: se coloca sol
 declara `PLANOS` en `src/mundo.tsx`.
 
 **La plantilla es el punto de partida limpio**: la estructura completa del estilo (utilería de
-mundo, personajes, cámara por planos, subtítulos, revisor) con una sala mínima de ejemplo. El short
-terminado que la demuestra («El logo de un pintor», Chupa Chups/Dalí, pasó el revisor) está en
-`ejemplo/` dentro de esta skill: se lee como referencia, no se copia.
+mundo, personajes, cámara por planos, subtítulos, revisor) con un ejemplo mínimo que ya renderiza.
+El short terminado que la demuestra («El logo de un pintor», Chupa Chups/Dalí, pasó el revisor)
+está en `ejemplo/` dentro de esta skill: se lee como referencia, no se copia.
 
-A diferencia de los estilos de `momentos.json`, aquí **el agente escribe código de la plantilla**
-(`src/mundo.tsx`, `src/Video.tsx`): es la forma del estilo, como el kit lo diseñó.
+**La escena NO se escribe en código: se declara en `src/ficha.ts`.** El agente llena la ficha
+(lugar del catálogo, actores con sus claves de tiempo, puntos de cámara, planos, destellos) y el
+motor (`src/motor.tsx`) arma la escena con las piezas ya depuradas de `src/catalogo/`. Las medidas
+de muebles, las luces y las poses vienen del catálogo: no se calculan por video. Un lugar o una
+acción que no existe se crea UNA vez como pieza nueva del catálogo (medidas verificadas por el
+revisor) y queda para todos los videos siguientes.
 
 `<skill>` es esta carpeta y `<base>` es `video-base`, junto a ella. Los scripts de Python van con el
 `python` del sistema (`-B -X utf8`); dentro del proyecto, `npm`.
@@ -35,6 +39,10 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
 4. **Los personajes son solo los dibujados** (`ASPECTO` en `src/personaje.tsx`). No esferas, cápsulas
    ni piezas 3D en ellos; todo se elige en su línea de `ASPECTO`. No cambies `ADELANTE_ROPA` ni
    `ADELANTE_CABEZA`.
+5. **Reparto mínimo**: solo los personajes que la historia nombra. Nadie se dibuja «de fondo» para
+   llenar la escena — una habitación con seis durmientes cuando el guion habla de uno es un error,
+   no un ambiente. Si la sala se ve vacía, se enriquece con objetos (muebles, luz, detalles), nunca
+   con personajes extra.
 
 ## Lo que el usuario pidió y no se negocia
 
@@ -66,13 +74,28 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
    `acelerar.py` solo si la voz queda lenta o con pausas largas (los subtítulos y `TT` se miden sobre
    la voz final; si no la corres, `escribir_palabras.py` igual funciona con `src/datos/voz.json` de
    `alinear.py`). `terminos.txt` (uno por renglón) ayuda al transcriptor con nombres propios.
-5. **Escenas** (`src/mundo.tsx`): una sala por lugar (`SALAS` en `src/base.ts`, separadas 30 unidades).
-   Cada sala: `estadoX(t)` con la pose de cada personaje y objeto en el segundo `t`, su componente que
-   pinta suelo/paredes/muebles, y sus sujetos en `sujetos(sala, id, t)` (`actor(pose)` para
-   personajes, `cosa(pos, tamaño_en_metros, giro)` para objetos). Muebles con `<Caja nombre="…">` y
-   paredes con `<Pared>` para que el revisor los respete. `TT` lleva un tiempo por cada momento clave
-   (sale de `palabras.ts`). La sala mínima que trae la plantilla se reemplaza por las de la historia;
-   `ejemplo/src/mundo.tsx` (en la skill) muestra el modelo completo con tres salas.
+5. **La ficha** (`src/ficha.ts`): la escena entera declarada, sin código 3D.
+   - `lugar`: un lugar del catálogo (`src/catalogo/`, registrado en `LUGARES` del motor). Si la
+     historia pide un lugar que no existe, se crea `src/catalogo/<lugar>.tsx` UNA vez (suelo,
+     paredes, muebles con `Caja`/`Pared`, ambiente en `LUGARES`, hueco en `SALAS` de `base.ts`),
+     se verifica con `npm run revisar` y queda para siempre.
+   - `actores`: `{ id, tipo, animal?, semilla?, claves }`. Cada clave es un estado que se cumple
+     EN `t`: `pose` (nombre del catálogo: humano `parado·camina·acostado·acostadoLado·
+     acostadoFetal·sentado·agachado·deRodillas`; animal `parado·camina·acostado·sentado·echa`),
+     `pos` (locales de sala, suelo y=0), `giro`, `cara`, `escala`, `cabeza`, y `mezcla` (segundos
+     de fundido ANTES de `t`; 0 = corte). Lo que no se declara se hereda de la clave anterior.
+     `camina` usa el ciclo de marcha solo; para acciones más finas se compone la pose a mano en
+     el catálogo de movimientos del motor (`POSES_H`/`POSES_A` en `motor.tsx`: una pose nueva se
+     añade ahí UNA vez y queda para todos los videos).
+   - `puntos`: los sujetos de cámara que no son actores (`{ p, tam?, mira? }`).
+   - `destellos`: `{ c, en, antes?, dur?, radio? }` — `en` es una clave de `TT`.
+   - `estilo.subtitulos`: `{ activa, resto, inactiva }` en hex — los colores de los subtítulos
+     palabra a palabra (la palabra hablada, las demás activas y las que faltan). Sin declararlo
+     quedan los de siempre (verde lima / blanco / blanco 55 %); si el usuario pide otro color,
+     se declara aquí, no se toca `Video.tsx`.
+   - `TT` en `src/mundo.tsx`: un tiempo por momento clave de la voz (sale de `palabras.ts`).
+   - Referencia completa de una ficha terminada: `src/ficha.ts` del proyecto
+     «porque-gato-no-duerme-contigo» (copia ese proyecto entero si quieres ver el modelo).
 6. **Personajes**: `<Stickman id="…" tipo="…" pose={vivo(pose, t)}>`; el `tipo` es una línea de
    `ASPECTO` (soldado, ingeniero, mujer, vdlt, maestra, alumno, artesano, gordo, flaco, abuela,
    abuelo, nino… o una nueva). `vivo()` da respiración y parpadeo. Manos con `manoD`/`manoI` a un
@@ -85,10 +108,31 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
    `pataTrasI/D` con `{a, k}`, cola con `cola`), no con `<Stickman>`. Para que camine:
    `pose={{ ...base, ...andarAnimal(t / 0.9) }}`; `cabezaAnimalDe(tipo, pose)` da el punto de la
    cabeza a la cámara (`sujetos`).
-7. **Planos** (`PLANOS` en `src/mundo.tsx`), uno por frase o sustantivo:
+   **Poses** (`src/personaje.tsx`, helpers listos): humanos `acostado()` (espaldas), `acostadoLado()`
+   (+`rodar: ±π/2` para el otro costado), `acostadoFetal()`, `sentado()`, `agachado()`; animales
+   `sentadoAnimal()`, `acostadoAnimal()`, `echaAnimal()` (panza arriba). Grados de libertad: `tumba`
+   (pitch del cuerpo entero sobre la cadera: acostarse, nadar, plancha), `rodar` (giro sobre el eje
+   largo: de lado en humanos, panza arriba en animales), `inclina` (solo torso/pecho), `altura`
+   (cadera o cuerpo forzado a una altura) y `cara: "dormido"`. Tumbado, la cabeza gira con el cuerpo:
+   de lado muestra cara o nuca según el costado; en espaldas mira arriba. Recetas: patear = `tumba`
+   ~-0,5 + `pierna` alta; nadar = `tumba` + `pos` sobre el agua + brazos alternos; de rodillas =
+   `deRodillas()`; colgado/trepando se compone con `manoI/D` a puntos del muro. Ojo: con la cámara
+   justo de lado (90°), la cabeza-cartón y el cuerpo-cartón se solapan y la cabeza «corta» el cuerpo:
+   usa ángulos de tres cuartos como en los planos normales.
+   **Sobre superficies elevadas** (cama, mesa, sofá, camita): los helpers de pose traen su `altura`
+   calculada para el suelo (y≈0), así que `pos.y` debe ser la **altura de la superficie + la
+   corrección del helper** — si pones `pos.y` como si fuera el suelo, el personaje queda enterrado
+   dentro del mueble (se ven patas por debajo, «mueble transparente»). Y nunca dejes dos caras en el
+   mismo plano (base de frazada = tapizado del colchón, base de cojín = suelo): es z-fighting y se ve
+   como parpadeo; entierra la pieza 1 cm o sepárala. Y nunca una dimensión negativa en `boxGeometry`
+   (p. ej. `z0 - z1` cuando `z0 < z1`): invierte las caras y la pieza parpadea igual — `Caja` ya pasa
+   todo por `Math.abs`, pero calcula las medidas bien.
+7. **Planos** (`planos` en `src/ficha.ts`), uno por frase o sustantivo:
    ```ts
    { t: 4.7, sala: "hangar", sujeto: "personaje", tipo: "primer", angulo: "dcha", mov: "acercar" },
    ```
+   `sujeto` es el `id` de un actor de la ficha o una clave de `puntos`. `sala` es la sala del
+   catálogo donde transcurre (el `sala` de su registro en `LUGARES`).
    `tipo`: general · entero · medio · primer · detalle · dron. `angulo`: frente · izq · dcha ·
    perfilIzq · perfilDcha · espalda. `altura`: normal · bajo · alto. `mov`: acercar · alejar ·
    rodearIzq · rodearDcha · subir · bajar · quieto · corte. La cara queda en el tercio de arriba, lejos
@@ -104,11 +148,16 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
    - «la cámara está dentro de…» / «detrás de una pared» → otro `angulo`.
    - «a X le tapa la cara» / «a «objeto» lo tapa…» → otro `angulo` o mueve lo que estorba.
    - «se sale del cuadro» / «demasiado pequeño» → otro `tipo` (más abierto o más cerrado).
-   - «la imagen se quema» → `intensity` de la luz a 2 como mucho y a >0,5 m; `emissiveIntensity` ≤0,6.
+   - «la imagen se quema» → `intensity` de la luz direccional/hemisférica a 2 como mucho y a >0,5 m;
+     `pointLight` usa unidades físicas: lámpara de techo 8–16, de mesa/lamparita 5–12 (nunca >20);
+     las bombillas `MeshBasicMaterial` con `multiplyScalar` >2 alimentan el bloom — mantenlas ≤1,8.
    - «la imagen sale casi negra» → falta luz en la sala o la cámara mira a una pared oscura.
    - Banda en los cambios de sala → deja ≥0,8 s entre planos de salas distintas.
    Luego abre `revision/hoja.html` y míralo foto a foto.
 10. **Render**: `npm run render` → `out/video.mp4` (ya sale a −16 LUFS). Solo con ✅.
+    Después `npm run parpadeo`: compara fotogramas consecutivos del MP4 y avisa de saltos
+    repetidos (z-fighting, flashes). Los picos aislados son cortes de plano; varios seguidos en
+    el mismo segundo hay que mirarlos en `revision/hoja.html` o extrayendo fotogramas.
 11. **Portada**: la de todo vertical (`PORTADA.md` de video-base): `portada.png`, 2–5 palabras de la
     promesa, protagonista grande; sin cuenta de ChatGPT, `portada_sin_ia.mjs`.
 
@@ -119,13 +168,16 @@ A diferencia de los estilos de `momentos.json`, aquí **el agente escribe códig
 - La cara actúa: `normal`, `sorpresa`, `guino`, `concentrado`, `feliz`, `parpadeo` — cámbiala en los
   giros de la frase.
 - Luces: la sala ya viene iluminada; solo enciende `pointLight` para objetos que dan luz, con
-  `intensity` ≤ 2 y lejos de lo que iluminan. Nada de GTAO ni oclusión ambiental.
+  `intensity` 5–12 y lejos de lo que iluminan. Nada de GTAO ni oclusión ambiental.
 - Textos de carteles dentro del mundo (paredes, placas, calendarios), `tam` ≥ 110 para que la
   pincelada no se coma las letras.
 
 ## Errores ya vistos
 
-- `No conozco el sujeto «X» en la sala «Y»` → falta ese `id` en `sujetos()`.
+- `No conozco el sujeto «X» en la sala «Y»` → falta ese `id` en `actores` o en `puntos` de la ficha.
+- `El actor «X» no tiene claves` / pose que no se mueve → revisa `claves` en `ficha.ts`.
+- `Lugar «X» sin registrar en LUGARES` → el lugar no está en el catálogo: créalo en
+  `src/catalogo/` y regístralo en `motor.tsx`.
 - Objeto que cae no sale en su plano detalle → su sujeto en `sujetos()` tiene que dar la misma
   posición que pinta `estadoX(t)` (usa la misma cuenta).
 - Pantalla negra o WebGL → `npm run render` ya lleva `--gl=angle`; si persiste, mira `Entorno`/luces.

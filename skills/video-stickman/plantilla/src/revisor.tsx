@@ -100,6 +100,83 @@ export const Revisor: React.FC<{ t: number; sujeto?: string; tipo?: string; subt
       const ya = peor.get(k);
       if (!ya || (a.cm ?? a.pct ?? 0) > (ya.cm ?? ya.pct ?? 0)) peor.set(k, a);
     };
+    // 0 · caras casi en el mismo plano (z-fighting → parpadeo): dos piezas cuyas caras se tocan
+    // a <4 mm en un eje y se solapan en los otros dos. Incluye el decorado (la cama, la frazada,
+    // los cojines): es donde más se cuela. Los suelos/paredes/fondos (>15 m) no son muebles.
+    const cajas: { b: THREE.Box3; n: string; m: THREE.Mesh }[] = [];
+    // planos GRANDES verticales (>15 m en algún eje, finos <15 cm): paredes, pero también
+    // dinteles o trapezoides decorativos enormes. Se guardan como referencia: cualquier
+    // pieza a ras de ellos es z-fighting. Los suelos (eje fino = y) quedan fuera.
+    const grandes: { b: THREE.Box3; eje: "x" | "y" | "z"; planos: number[]; n: string; m: THREE.Mesh }[] = [];
+    scene.traverse((o) => {
+      if (!(o as THREE.Mesh).isMesh || !visible(o)) return;
+      const m = o as THREE.Mesh;
+      if ((m.material as THREE.Material).transparent || m.userData.parte) return;
+      // los actores (sus planos de cartón incluidos) no son mobiliario: su choque lo mide
+      // la pasada de «atraviesa», no la de caras coplanares
+      let actor: THREE.Object3D | null = m;
+      while (actor && !actor.userData.actor && !actor.userData.vfx) actor = actor.parent;
+      if (actor) return;
+      const b = new THREE.Box3().setFromObject(m);
+      const s = b.getSize(new THREE.Vector3());
+      if (Math.max(s.x, s.y, s.z) > 15) {
+        const eje = (["x", "y", "z"] as const).reduce((a, c) => (s[c] < s[a] ? c : a));
+        if (eje !== "y" && s[eje] < 0.15) {
+          const p0 = b.min[eje], p1 = b.max[eje];
+          const planos = p1 - p0 < 0.004 ? [p0] : [p0, p1];
+          let et2: THREE.Object3D | null = m;
+          while (et2 && !et2.userData.solido && !et2.userData.objeto && !et2.userData.pared) et2 = et2.parent;
+          grandes.push({ b, eje, planos, n: (et2?.userData.solido ?? et2?.userData.objeto ?? et2?.userData.pared) || "plano", m });
+        }
+        return;
+      }
+      // migajas de VFX (destellos de firma, chispas): no son mobiliario, su cara no parpadea
+      if (Math.max(s.x, s.y, s.z) < 0.12) return;
+      let et: THREE.Object3D | null = m;
+      while (et && !et.userData.solido && !et.userData.objeto && !et.userData.pared) et = et.parent;
+      cajas.push({ b, n: (et?.userData.solido ?? et?.userData.objeto) || "pieza", m });
+    });
+    for (let i = 0; i < cajas.length; i++) for (let j = i + 1; j < cajas.length; j++) {
+      const A = cajas[i].b, B = cajas[j].b;
+      for (const e of ["x", "y", "z"] as const) {
+        if (Math.min(Math.abs(A.max[e] - B.min[e]), Math.abs(A.min[e] - B.max[e])) > 0.004) continue;
+        const otros = (["x", "y", "z"] as const).filter((a) => a !== e);
+        const solapa = otros.every((a) => Math.min(A.max[a], B.max[a]) - Math.max(A.min[a], B.min[a]) > 0.05);
+        if (solapa) {
+          const ca = A.getCenter(new THREE.Vector3()), cb = B.getCenter(new THREE.Vector3());
+          const ruta = (mm: THREE.Mesh) => { const r: string[] = []; let o: THREE.Object3D | null = mm; while (o) { if (o.name) r.unshift(o.name); o = o.parent; } return r.join("/") || "?"; };
+          anota({ tipo: "geometria", que: `«${cajas[i].n}» y «${cajas[j].n}» comparten plano @${ca.toArray().map((v) => v.toFixed(2))} / ${cb.toArray().map((v) => v.toFixed(2))} [${ruta(cajas[i].m)} | ${ruta(cajas[j].m)}]` });
+        }
+      }
+    }
+    // 0b · piezas a ras de un plano GRANDE (pared, dintel…): el contacto solo cuenta en
+    // el eje fino del plano; en los otros dos basta solape de 5 cm
+    for (const pa of grandes) {
+      const otros = (["x", "y", "z"] as const).filter((a) => a !== pa.eje);
+      for (const pl of pa.planos) {
+        for (const c of cajas) {
+          const toca = Math.min(Math.abs(c.b.min[pa.eje] - pl), Math.abs(c.b.max[pa.eje] - pl)) < 0.004;
+          if (!toca) continue;
+          const solapa = otros.every((a) => Math.min(c.b.max[a], pa.b.max[a]) - Math.max(c.b.min[a], pa.b.min[a]) > 0.05);
+          if (solapa) {
+            const ruta = (mm: THREE.Mesh) => { const r: string[] = []; let o: THREE.Object3D | null = mm; while (o) { if (o.name) r.unshift(o.name); o = o.parent; } return r.join("/") || "?"; };
+            anota({ tipo: "geometria", que: `«${c.n}» a ras de «${pa.n}» @${c.b.getCenter(new THREE.Vector3()).toArray().map((v) => v.toFixed(2))} [${ruta(c.m)}]` });
+          }
+        }
+      }
+    }
+    // 0c · plano grande contra plano grande en el MISMO eje (dos paredes sí, un suelo no:
+    // el suelo es fino en y y las paredes en x/z, así que nunca comparten eje fino)
+    for (let i = 0; i < grandes.length; i++) for (let j = i + 1; j < grandes.length; j++) {
+      const A = grandes[i], B = grandes[j];
+      if (A.eje !== B.eje) continue;
+      const otros = (["x", "y", "z"] as const).filter((a) => a !== A.eje);
+      const toca = A.planos.some((pa) => B.planos.some((pb) => Math.abs(pa - pb) < 0.004));
+      if (!toca) continue;
+      const solapa = otros.every((a) => Math.min(A.b.max[a], B.b.max[a]) - Math.max(A.b.min[a], B.b.min[a]) > 0.05);
+      if (solapa)
+        anota({ tipo: "geometria", que: `«${A.n}» y «${B.n}» comparten plano grande @${A.b.getCenter(new THREE.Vector3()).toArray().map((v) => v.toFixed(2))}` });
+    }
     // 1a · personajes contra muebles (las manos pueden apoyarse: se les deja 4 cm)
     const inv = new Map<THREE.Mesh, THREE.Matrix4>();
     const invDe = (m: THREE.Mesh) => {

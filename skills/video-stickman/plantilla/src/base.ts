@@ -75,6 +75,9 @@ export const SALAS = {
   taller: -60,
   calle: -90,
   hospital: -120,
+  dormitorio: -150,
+  oficina: -180,
+  barraca: -210,
 } as const;
 export type Sala = keyof typeof SALAS;
 /** de coordenadas locales de una sala a coordenadas del mundo */

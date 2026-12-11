@@ -8,8 +8,9 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ARCHIVO_BLACK, loadVdltFonts } from "./fonts/vdlt";
-import { FPS, H, W, clamp, hash } from "./base";
+import { FPS, H, W, clamp } from "./base";
 import { Entorno, Mundo, TT, camara } from "./mundo";
+import { FICHA } from "./ficha";
 import { Revisor } from "./revisor";
 import { crearDibujo } from "./dibujo";
 import { PALABRAS } from "./palabras";
@@ -22,6 +23,11 @@ import { PALABRAS } from "./palabras";
  */
 export const DUR = Math.round(TT.FIN * FPS);
 const LIMA = "#C6F94D";
+// subtítulos: la ficha puede declarar sus colores (estilo.subtitulos); sin ella, los de siempre
+const SUB = FICHA.estilo?.subtitulos ?? {};
+const C_ACTIVA = SUB.activa ?? LIMA;
+const C_RESTO = SUB.resto ?? "#ffffff";
+const C_INACTIVA = SUB.inactiva ?? "rgba(255,255,255,0.55)";
 
 const CamRig: React.FC<{ pos: THREE.Vector3; look: THREE.Vector3; fov: number }> = ({ pos, look, fov }) => {
   const { camera } = useThree();
@@ -102,7 +108,7 @@ const Subtitulos: React.FC<{ t: number }> = ({ t }) => {
         const idx = g.palabras.findIndex((w) => t >= w[1] - 0.03 && (g.palabras[g.palabras.indexOf(w) + 1]?.[1] ?? 99) > t);
         return (
           <span key={i} style={{
-            fontFamily: ARCHIVO_BLACK, fontSize: 84, lineHeight: 1.08, textTransform: "uppercase", color: activa ? (i === idx ? LIMA : "#ffffff") : "rgba(255,255,255,0.55)",
+            fontFamily: ARCHIVO_BLACK, fontSize: 84, lineHeight: 1.08, textTransform: "uppercase", color: activa ? (i === idx ? C_ACTIVA : C_RESTO) : C_INACTIVA,
             textShadow: "0 0 3px #000, 0 5px 0 #111, 4px 4px 0 #111, -4px 4px 0 #111, 4px -3px 0 #111, -4px -3px 0 #111, 0 10px 24px rgba(0,0,0,0.55)",
           }}>
             {p.replace(/[.,]$/, "")}
@@ -140,7 +146,7 @@ export const Video: React.FC<{ limpio?: boolean; revisar?: boolean }> = ({ limpi
         </ThreeCanvas>
       </AbsoluteFill>
       <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10,6,2,0.55) 100%)" }} />
-      <AbsoluteFill style={{ backgroundImage: `url(${staticFile("grano.png")})`, backgroundSize: "256px 256px", backgroundPosition: `${Math.floor(hash(f) * 256)}px ${Math.floor(hash(f + 7) * 256)}px`, mixBlendMode: "soft-light", opacity: 0.07 }} />
+      <AbsoluteFill style={{ backgroundImage: `url(${staticFile("grano.png")})`, backgroundSize: "256px 256px", backgroundPosition: `${(f * 1.7) % 256}px ${(f * 1.1) % 256}px`, mixBlendMode: "soft-light", opacity: 0.07 }} />
       {limpio ? null : <Subtitulos t={t} />}
       <Audio src={staticFile("voz.wav")} />
       {/* música propia y efectos reales CC0 (tools/sonidos.py): sin reclamaciones de Content ID */}

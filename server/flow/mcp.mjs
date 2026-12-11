@@ -23,7 +23,7 @@ const HERRAMIENTAS = [
       properties: {
         prompt: PROMPT,
         formato: { type: 'string', enum: ['9:16', '16:9', '1:1', '4:3', '3:4'], description: 'La proporción; sin ella, 9:16' },
-        modelo: { type: 'string', enum: ['Nano Banana 2.1', 'Nano Banana Pro', 'Nano Banana 2 Lite'], description: 'Solo en Flow; sin él, Nano Banana 2.1' },
+        modelo: { type: 'string', enum: ['Nano Banana 2.1', 'Nano Banana 3', 'Nano Banana Pro', 'Nano Banana 2 Lite'], description: 'Solo en Flow; sin él, Nano Banana 2.1' },
         motor: { type: 'string', enum: ['flow', 'gemini'], description: 'Con qué se genera: `flow` (Nano Banana, el de siempre) o `gemini` (gemini.google.com, más rápido y gratis). Sin él, flow' },
         referencias: { type: 'array', items: { type: 'string' }, description: 'Las rutas absolutas de las imágenes de referencia (.png, .jpg o .webp). El usuario confirma en Opciones que tiene sus derechos' },
         cuenta: { type: 'string', description: 'Opcional: el correo de la cuenta de Google a usar (por ejemplo cuenta@gmail.com). Si no se pasa, reparte automáticamente o usa la prioritaria.' },

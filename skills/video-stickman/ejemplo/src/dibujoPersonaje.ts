@@ -31,7 +31,7 @@ export type Aspecto = {
   animal?: { especie: EspecieAnimal; pelaje?: string; claro?: string };
 };
 export type EspecieAnimal = "perro" | "gato" | "conejo";
-export type GestoCara = "normal" | "sorpresa" | "guino" | "parpadeo" | "concentrado" | "feliz";
+export type GestoCara = "normal" | "sorpresa" | "guino" | "parpadeo" | "concentrado" | "feliz" | "dormido";
 
 const TINTA = "#1e1410";
 
@@ -433,7 +433,7 @@ export const texCara = (nombre: string, a: Aspecto, gesto: GestoCara) => {
       // ojos (más grandes y juntos), sin cejas ni boca; parpadean y sorprenden igual
       lados.forEach((l) => {
         const x = l * 0.3;
-        const cerrado = gesto === "parpadeo" || (gesto === "guino" && l < 0);
+        const cerrado = gesto === "parpadeo" || gesto === "dormido" || (gesto === "guino" && l < 0);
         if (cerrado) pincel(c, bez(F(x - 0.14, 0.18), F(x, 0.07), F(x + 0.14, 0.18), 16), W * 0.95, TINTA, r);
         else {
           const g = gesto === "sorpresa" ? 1.3 : 1;
@@ -457,13 +457,14 @@ export const texCara = (nombre: string, a: Aspecto, gesto: GestoCara) => {
       if (gesto === "sorpresa") pincel(c, bez(F(x - 0.16, 0.42), F(x, 0.56), F(x + 0.16, 0.42), 18), W * 1.1, TINTA, r);
       else if (gesto === "concentrado") pincel(c, bez(F(x - l * 0.17, 0.42), F(x, 0.37), F(x + l * 0.17, 0.3), 18), W * 1.25, TINTA, r);
       else if (gesto === "feliz") pincel(c, bez(F(x - 0.16, 0.36), F(x, 0.45), F(x + 0.16, 0.38), 18), W * 1.0, TINTA, r);
+      else if (gesto === "dormido") pincel(c, bez(F(x - 0.15, 0.4), F(x, 0.47), F(x + 0.15, 0.4), 18), W * 0.9, TINTA, r);
       else pincel(c, bez(F(x - 0.17, 0.36), F(x, 0.42), F(x + 0.17, 0.37), 18), W * 1.15, TINTA, r);
       c.restore();
     });
     // ojos
     lados.forEach((l) => {
       const x = l * sep;
-      const cerrado = gesto === "parpadeo" || (gesto === "guino" && l < 0);
+      const cerrado = gesto === "parpadeo" || gesto === "dormido" || (gesto === "guino" && l < 0);
       if (cerrado) pincel(c, bez(F(x - 0.12, ojoY + 0.01), F(x, ojoY - 0.08), F(x + 0.12, ojoY + 0.01), 16), W * 0.95, TINTA, r);
       else if (gesto === "feliz") pincel(c, bez(F(x - 0.12, ojoY - 0.04), F(x, ojoY + 0.1), F(x + 0.12, ojoY - 0.04), 16), W * 1.05, TINTA, r);
       else {
@@ -522,6 +523,7 @@ export const texCara = (nombre: string, a: Aspecto, gesto: GestoCara) => {
       contorno(c, boca, W * 0.6, r);
     } else if (gesto === "concentrado") pincel(c, bez(F(-0.12, bY + 0.02), F(0, bY + 0.0), F(0.13, bY - 0.02), 12), W * 0.95, TINTA, r);
     else if (gesto === "guino") pincel(c, bez(F(-0.16, bY + 0.02), F(0.02, bY - 0.1), F(0.2, bY + 0.06), 16), W * 1.0, TINTA, r);
+    else if (gesto === "dormido") pincel(c, bez(F(-0.11, bY + 0.04), F(0, bY + 0.0), F(0.11, bY + 0.04), 14), W * 0.8, TINTA, r);
     else pincel(c, bez(F(-0.15, bY + 0.02), F(0, bY - 0.07), F(0.15, bY + 0.02), 16), W * 0.95, TINTA, r);
     c.restore();
     // mofletes

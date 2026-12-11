@@ -87,7 +87,7 @@ const T = () => (tex ??= crearTex());
 /** Caja macisa. Por defecto es un MUEBLE: el revisor avisa si alguien la atraviesa. `decor` = solo adorno. */
 const Caja: React.FC<{ p: V3; s: V3; color: number | string; rough?: number; metal?: number; mat?: THREE.Material; rot?: number; nombre?: string; decor?: boolean }> = ({ p, s, color, rough = 0.7, metal = 0, mat, rot = 0, nombre = "mueble", decor = false }) => (
   <mesh position={p} rotation={[0, rot, 0]} castShadow receiveShadow material={mat} userData={decor ? undefined : { solido: nombre }}>
-    <boxGeometry args={s} />
+    <boxGeometry args={[Math.abs(s[0]), Math.abs(s[1]), Math.abs(s[2])]} />
     {mat ? null : <meshStandardMaterial color={color} roughness={rough} metalness={metal} />}
   </mesh>
 );
@@ -103,7 +103,7 @@ const Pared: React.FC<{ ancho: number; alto: number; z: number; map?: THREE.Text
     <meshStandardMaterial map={map} color={color} roughness={0.9} />
   </mesh>
 );
-const Lampara: React.FC<{ p: V3; color?: number; fuerza?: number; dist?: number }> = ({ p, color = 0xffe2b0, fuerza = 22, dist = 14 }) => (
+const Lampara: React.FC<{ p: V3; color?: number; fuerza?: number; dist?: number }> = ({ p, color = 0xffe2b0, fuerza = 12, dist = 14 }) => (
   <group position={p}>
     <Palo2 a={[0, 0, 0]} b={[0, 3, 0]} />
     <mesh castShadow>
@@ -771,8 +771,13 @@ const Luces: React.FC<{ look: THREE.Vector3; amb: ReturnType<typeof ambiente>; a
   const c = sol.shadow.camera as THREE.OrthographicCamera;
   const ext = alto ? 95 : 9;
   if (c.right !== ext) { c.left = -ext; c.right = ext; c.top = ext; c.bottom = -ext; c.near = 0.5; c.far = alto ? 400 : 45; c.updateProjectionMatrix(); }
-  sol.position.set(look.x + (alto ? 60 : 7), look.y + (alto ? 120 : 10), look.z + (alto ? 40 : 4));
-  sol.target.position.copy(look);
+  // la luz se ancla a una retícula de 8 m: si persigue a la cámara, el mapa de sombras nada y parpadea;
+  // una habitación entera cabe en una celda, así que queda quieta todo el plano y solo salta al cambiar
+  // de sala — que siempre es un corte de cámara
+  const ax = Math.round(look.x / 8) * 8;
+  const az = Math.round(look.z / 8) * 8;
+  sol.position.set(ax + (alto ? 60 : 7), look.y + (alto ? 120 : 10), az + (alto ? 40 : 4));
+  sol.target.position.set(ax, look.y, az);
   sol.target.updateMatrixWorld();
   sol.intensity = amb.sol;
   sol.color.copy(amb.solColor);

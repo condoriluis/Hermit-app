@@ -8,7 +8,7 @@ import { RenderPass } from "three/examples/jsm/postprocessing/RenderPass.js";
 import { UnrealBloomPass } from "three/examples/jsm/postprocessing/UnrealBloomPass.js";
 import { OutputPass } from "three/examples/jsm/postprocessing/OutputPass.js";
 import { ARCHIVO_BLACK, loadVdltFonts } from "./fonts/vdlt";
-import { FPS, H, W, clamp, hash, suave } from "./base";
+import { FPS, H, W, clamp, suave } from "./base";
 import { Entorno, Mundo, TT, camara } from "./mundo";
 import { Revisor } from "./revisor";
 import { crearDibujo } from "./dibujo";
@@ -160,7 +160,7 @@ export const Video: React.FC<{ limpio?: boolean; revisar?: boolean }> = ({ limpi
       </AbsoluteFill>
       <Destello t={t} />
       <AbsoluteFill style={{ background: "radial-gradient(ellipse at 50% 45%, transparent 55%, rgba(10,6,2,0.55) 100%)" }} />
-      <AbsoluteFill style={{ backgroundImage: `url(${staticFile("grano.png")})`, backgroundSize: "256px 256px", backgroundPosition: `${Math.floor(hash(f) * 256)}px ${Math.floor(hash(f + 7) * 256)}px`, mixBlendMode: "soft-light", opacity: 0.07 }} />
+      <AbsoluteFill style={{ backgroundImage: `url(${staticFile("grano.png")})`, backgroundSize: "256px 256px", backgroundPosition: `${(f * 1.7) % 256}px ${(f * 1.1) % 256}px`, mixBlendMode: "soft-light", opacity: 0.07 }} />
       {limpio ? null : <Subtitulos t={t} />}
       <Audio src={staticFile("voz.wav")} />
       {/* música propia y efectos reales CC0 (tools/sonidos.py): sin reclamaciones de Content ID */}

@@ -140,7 +140,7 @@ EFECTOS = {
 }
 for nombre, grabacion in EFECTOS.items():
     shutil.copyfile(os.path.join(BANCO, grabacion + ".wav"), os.path.join(OUT, nombre + ".wav"))
-    print("·", nombre, "←", grabacion)
+    print("·", nombre, "<-", grabacion)
 
 # ───────────── música: marimba alegre + bajo + shaker (100 BPM) ─────────────
 BPM = 100

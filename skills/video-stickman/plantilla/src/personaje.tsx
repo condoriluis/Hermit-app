@@ -34,6 +34,8 @@ export const ASPECTO = {
   abuela: { ropa: "#8a5a8e", prenda: "vestido", piel: "#f3e0c8", pelo: { color: "#cfc8bd", forma: "melena" }, gafas: "#5a4a3a", complexion: "flaco" },
   abuelo: { ropa: "#5a6e46", prenda: "bata", piel: "#e8c9a0", pelo: { color: "#d8d4cc", forma: "corto" }, barba: "#d8d4cc", gafas: "#3a3a3a" },
   nino: { ropa: "#e0a33c", prenda: "jersey", complexion: "flaco" },
+  lustil: { ropa: "#2e3a55", prenda: "chaqueta", corbata: "#8a2f2f", pelo: { color: "#2b211c", forma: "corto" }, complexion: "flaco" },
+  chatarrero: { ropa: "#6e5638", prenda: "camisa", corbata: "#3a3428", barba: "#4a3a2e", complexion: "gordo" },
   perro: { ropa: "#b04a3a", prenda: "camisa", animal: { especie: "perro", pelaje: "#c98d5a" } },
   gato: { ropa: "#4a6a8a", prenda: "camisa", animal: { especie: "gato", pelaje: "#8a8f98" } },
   conejo: { ropa: "#7a8a5a", prenda: "camisa", animal: { especie: "conejo", pelaje: "#e8dcc8" } },
@@ -45,6 +47,8 @@ export type Pose = {
   pos: V3;
   giro: number;
   inclina?: number;
+  tumba?: number; // pitch del cuerpo ENTERO sobre la cadera (acostarse, nadar, plancha); inclina solo mueve el torso
+  rodar?: number; // giro del cuerpo sobre su propio eje (pies→cabeza): de pie es un twist extra; con tumba, echa de lado
   altura?: number; // altura de cadera forzada (si no, apoya los pies en el suelo)
   cabeza?: { giro?: number; cabeceo?: number; ladeo?: number };
   manoI?: V3 | null; // objetivo de la mano izquierda, en coordenadas del personaje
@@ -87,9 +91,16 @@ export const caderaDe = (pose: Pose) => {
 /** centro de la cabeza en coordenadas de la sala (para que la cámara encuadre sola) */
 export const cabezaDe = (pose: Pose): V3 => {
   const e = pose.escala ?? 1;
-  const inc = pose.inclina ?? 0;
-  const local = new THREE.Vector3(0, CABEZA_Y * Math.cos(inc), CABEZA_Y * Math.sin(inc)).add(new THREE.Vector3(0, caderaDe(pose), 0));
-  local.multiplyScalar(e).applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.giro);
+  const cY = caderaDe(pose);
+  // cabeza en coordenadas del personaje (pies y = 0), con el torso inclinado; luego rodar (eje largo)
+  // y tumba (pitch sobre la cadera), en el mismo orden que los grupos del componente
+  const h = new THREE.Vector3(0, cY + CABEZA_Y * Math.cos(pose.inclina ?? 0), CABEZA_Y * Math.sin(pose.inclina ?? 0));
+  if (pose.rodar) h.applyAxisAngle(ARRIBA, pose.rodar);
+  if (pose.tumba) {
+    const piv = new THREE.Vector3(0, cY, 0);
+    h.sub(piv).applyAxisAngle(new THREE.Vector3(1, 0, 0), pose.tumba).add(piv);
+  }
+  const local = h.multiplyScalar(e).applyAxisAngle(ARRIBA, pose.giro);
   return [pose.pos[0] + local.x, pose.pos[1] + local.y, pose.pos[2] + local.z];
 };
 export const RADIO_CABEZA = R_CABEZA;
@@ -168,6 +179,8 @@ function adelantaBrazo(this: THREE.Object3D, _r: THREE.WebGLRenderer, _s: THREE.
 
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _d = new THREE.Vector3();
 const _x = new THREE.Vector3(), _y = new THREE.Vector3(), _z = new THREE.Vector3(), _cam = new THREE.Vector3();
+const _w = new THREE.Vector3(), _d2 = new THREE.Vector3();
+const _m4 = new THREE.Matrix4(), _m4b = new THREE.Matrix4(), _e = new THREE.Euler();
 
 /** cabeza: mira de frente a la cámara y se ladea con la cabeza; la cara se va hacia donde mira */
 const orientaCabeza = (o: THREE.Object3D, cam: THREE.Camera, u: Record<string, THREE.IUniform>, capas: ReturnType<typeof capasCabeza>) => {
@@ -176,27 +189,77 @@ const orientaCabeza = (o: THREE.Object3D, cam: THREE.Camera, u: Record<string, T
   const s = _b.setFromMatrixColumn(m, 0).length();
   const arriba = _c.setFromMatrixColumn(m, 1).normalize();
   const delante = _d.setFromMatrixColumn(m, 2).normalize();
+  // tumbado (pose.tumba): la cabeza se tumba CON el cuerpo — su normal es la del cuerpo (delante)
+  // mezclada con la cámara para que la cara se lea, y su "arriba" es el del cuerpo, no el de la cámara
+  const tumbado = Math.abs(arriba.y) < 0.4;
+  // el cráneo 3D (hermano del plano, detrás del dibujo) solo se ve tumbado: de pie el plano ya
+  // mira a cámara y no hace falta; tumbado, sin él la cabeza es una hoja vista de canto
+  const craneo = o.parent!.children.find((c) => c.userData.craneo) as THREE.Mesh | undefined;
+  if (craneo) craneo.visible = tumbado;
   _cam.setFromMatrixPosition(cam.matrixWorld);
   _z.copy(_cam).sub(pos).normalize();
-  _y.setFromMatrixColumn(cam.matrixWorld, 1);
-  _x.crossVectors(_y, _z).normalize();
-  _y.crossVectors(_z, _x);
-  const ux = arriba.dot(_x), uy = arriba.dot(_y);
-  if (ux * ux + uy * uy > 0.05) {
-    _y.multiplyScalar(uy).addScaledVector(_x, ux).normalize();
+  let caraOV = true;
+  if (tumbado) {
+    // marco del CUERPO (el del torso, sin la rotación propia de la cabeza): dice si el frente es
+    // vertical (espaldas/vientre) o horizontal (de lado), y si el pecho mira a cámara (cara o nuca)
+    const cuerpo = o.parent!.parent;
+    const bm = cuerpo ? cuerpo.matrixWorld : m;
+    _d2.setFromMatrixColumn(bm, 2).normalize();
+    _w.setFromMatrixColumn(bm, 1).normalize();
+    caraOV = _d2.dot(_z) > 0.02;
+    const vertical = Math.abs(_d2.y) >= 0.5;
+    if (!vertical) {
+      // de lado: la cara mira justo al frente horizontal del cuerpo (±x según el costado)
+      _z.copy(_d2);
+      _z.y = 0;
+      _z.normalize();
+    } else {
+      // espaldas/vientre: la cara mira arriba/abajo CON el cuerpo (su frente es vertical);
+      // un poco de cámara para que la expresión se lea sin que quede de canto
+      _z.multiplyScalar(0.3).addScaledVector(_d2, 0.7).normalize();
+    }
+    // el "arriba" de la cara es el del cuerpo (su eje largo): la coronilla queda del lado de la cabeza
+    _y.copy(_w).addScaledVector(_z, -_w.dot(_z));
+    if (_y.lengthSq() < 1e-4) _y.set(0, 0, -1).addScaledVector(_z, -_z.z);
+    _y.normalize();
     _x.crossVectors(_y, _z).normalize();
+    if (vertical) {
+      // la cabeza puede girarse un poco (pose.cabeza) sin despegarse del cuerpo: su rotación propia
+      // se aplica encima de la base del cuerpo (B·R), como en la almohada
+      const pr = o.parent!.rotation;
+      if (Math.abs(pr.x) + Math.abs(pr.y) + Math.abs(pr.z) > 1e-4) {
+        _m4.makeBasis(_x, _y, _z).multiply(_m4b.makeRotationFromEuler(_e.set(pr.x, pr.y, pr.z, "YXZ")));
+        _x.setFromMatrixColumn(_m4, 0);
+        _y.setFromMatrixColumn(_m4, 1);
+        _z.setFromMatrixColumn(_m4, 2);
+      }
+    }
+  } else {
+    _y.setFromMatrixColumn(cam.matrixWorld, 1);
+    _x.crossVectors(_y, _z).normalize();
+    _y.crossVectors(_z, _x);
+    const ux = arriba.dot(_x), uy = arriba.dot(_y);
+    if (ux * ux + uy * uy > 0.05) {
+      _y.multiplyScalar(uy).addScaledVector(_x, ux).normalize();
+      _x.crossVectors(_y, _z).normalize();
+    }
   }
   const fx = delante.dot(_x), fy = delante.dot(_y), fz = delante.dot(_z);
-  const frente = fz > -0.3;
-  u.off.value.set(fx * 0.55, fy * 0.42);
-  u.sx.value = 0.5 + 0.5 * Math.max(0, fz);
+  // tumbado: cara solo si el pecho del cuerpo mira hacia la cámara (espaldas → cara, vientre o la
+  // espalda del cuerpo → nuca), igual que de pie
+  const frente = tumbado ? caraOV : fz > -0.3;
+  u.off.value.set(tumbado ? 0 : fx * 0.55, tumbado ? 0 : fy * 0.42);
+  u.sx.value = tumbado ? 0.9 : 0.5 + 0.5 * Math.max(0, fz);
   u.frente.value = frente ? 1 : 0;
   u.tPiel.value = frente ? capas.pielF : capas.pielB;
   u.tEncima.value = frente ? capas.encimaF : capas.encimaB;
   // ORDEN DEL DIBUJO: palos detrás, ropa encima y cabeza encima de todo. Por eso la cabeza se adelanta
   // (más que la ropa) y se encoge lo mismo para que no parezca más grande.
   const dist = _cam.distanceTo(pos), adelante = ADELANTE_CABEZA * s, k = s * Math.max(0.5, (dist - adelante) / dist);
-  o.matrixWorld.makeBasis(_x, _y, _z).scale(_b.set(k, k, k)).setPosition(pos.addScaledVector(_z, adelante));
+  // el adelanto es solo para el orden de capas: siempre hacia la cámara, no hacia la normal de la cara
+  // (tumbado la cara puede mirar arriba o de lado y el dibujo quedaría flotando separado del cuello)
+  _d2.copy(_cam).sub(pos).normalize();
+  o.matrixWorld.makeBasis(_x, _y, _z).scale(_b.set(k, k, k)).setPosition(pos.addScaledVector(_d2, adelante));
 };
 /** cuerpo: gira solo alrededor de su eje (como un cartón de pie) y se estrecha de perfil */
 const orientaCuerpo = (o: THREE.Object3D, cam: THREE.Camera, u: Record<string, THREE.IUniform>, frente: THREE.Texture, espalda: THREE.Texture) => {
@@ -311,6 +374,13 @@ export const CabezaDibujo: React.FC<{ tipo: string; asp: Aspecto; cara: Cara; po
     <group position={pos} rotation={[cab.cabeceo ?? 0, cab.giro ?? 0, cab.ladeo ?? 0, "YXZ"]} scale={escala ?? 1}>
       <mesh geometry={GEO.cabeza} material={m.fantasma} castShadow userData={{ parte: "cabeza" }} />
       <mesh geometry={GEO.cartonCabeza} material={carton.mc} frustumCulled={false} onBeforeRender={carton.cabeza} />
+      {/* cráneo: hemisterio de volumen real DETRÁS del plano del dibujo, solo visible tumbado
+          (ver orientaCabeza). De pie el plano ya mira a cámara; tumbado, sin él la cabeza es una
+          hoja vista de canto. El domo abre hacia +z (la cara) y su panza hacia la nuca/cama */}
+      <mesh position={[0, 0, -0.03]} rotation={[-Math.PI / 2, 0, 0]} visible={false} userData={{ craneo: true }}>
+        <sphereGeometry args={[0.38, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2]} />
+        <meshStandardMaterial color={asp.animal ? (asp.animal.pelaje ?? asp.piel ?? "#d9b48a") : (asp.pelo?.color ?? asp.piel ?? "#f6f0e4")} roughness={0.9} side={THREE.DoubleSide} />
+      </mesh>
     </group>
   );
 };
@@ -384,27 +454,34 @@ export const Stickman: React.FC<{ tipo: Tipo; pose: Pose; id?: string; children?
 
   return (
     <group position={pose.pos} rotation={[0, pose.giro, 0]} scale={pose.escala ?? 1} userData={{ actor: id ?? tipo }}>
-      {pierna(-1, pI)}
-      {pierna(1, pD)}
-      <group position={[0, caderaY, 0]} rotation={[inclina, 0, 0]}>
-        {/* cuerpo invisible (sombra y choques) */}
-        {falda ? (
-          <>
-            <mesh geometry={GEO.falda} material={m.fantasma} position={[0, 0.16, 0]} scale={[cx.fantasma[0], 1, cx.fantasma[2]]} castShadow userData={{ parte: "cuerpo" }} />
-            <mesh geometry={GEO.cuerpo} material={m.fantasma} position={[0, 0.36, 0]} scale={[0.85 * cx.fantasma[0], 0.7, 0.8 * cx.fantasma[2]]} castShadow userData={{ parte: "cuerpo" }} />
-          </>
-        ) : (
-          <mesh geometry={GEO.cuerpo} material={m.fantasma} position={[0, 0.26, 0]} scale={cx.fantasma} castShadow userData={{ parte: "cuerpo" }} />
-        )}
-        {/* la ropa dibujada */}
-        <mesh geometry={GEO.cartonCuerpo} material={carton.mb} frustumCulled={false} onBeforeRender={carton.cuerpo} />
-        {brazo(-1, pose.manoI, pose.brazoI)}
-        {brazo(1, pose.manoD, pose.brazoD)}
-        <Palo a={new THREE.Vector3(0, HOMBRO_Y - 0.04, 0)} b={new THREE.Vector3(0, CUELLO_Y + 0.05, 0)} r={1.2} />
-        {/* cabeza: invisible por dentro, dibujada por fuera */}
-        <CabezaDibujo tipo={tipo} asp={asp} cara={pose.cara ?? "normal"} pos={[0, CABEZA_Y, 0]} cabeza={pose.cabeza} />
+      {/* tumba: todo el cuerpo (piernas incluidas) gira sobre la cadera; el grupo interior conserva el sistema
+          de coordenadas del personaje (pies en y = 0), así que nada más cambia cuando tumba es 0 */}
+      <group position={[0, caderaY, 0]} rotation={[pose.tumba ?? 0, 0, 0]}>
+        {/* rodar: gira todo el cuerpo sobre su eje largo (el de los pies a la cabeza). Tumbado es echado de lado */}
+        <group position={[0, -caderaY, 0]} rotation={[0, pose.rodar ?? 0, 0]}>
+          {pierna(-1, pI)}
+          {pierna(1, pD)}
+          <group position={[0, caderaY, 0]} rotation={[inclina, 0, 0]}>
+            {/* cuerpo invisible (sombra y choques) */}
+            {falda ? (
+              <>
+                <mesh geometry={GEO.falda} material={m.fantasma} position={[0, 0.16, 0]} scale={[cx.fantasma[0], 1, cx.fantasma[2]]} castShadow userData={{ parte: "cuerpo" }} />
+                <mesh geometry={GEO.cuerpo} material={m.fantasma} position={[0, 0.36, 0]} scale={[0.85 * cx.fantasma[0], 0.7, 0.8 * cx.fantasma[2]]} castShadow userData={{ parte: "cuerpo" }} />
+              </>
+            ) : (
+              <mesh geometry={GEO.cuerpo} material={m.fantasma} position={[0, 0.26, 0]} scale={cx.fantasma} castShadow userData={{ parte: "cuerpo" }} />
+            )}
+            {/* la ropa dibujada */}
+            <mesh geometry={GEO.cartonCuerpo} material={carton.mb} frustumCulled={false} onBeforeRender={carton.cuerpo} />
+            {brazo(-1, pose.manoI, pose.brazoI)}
+            {brazo(1, pose.manoD, pose.brazoD)}
+            <Palo a={new THREE.Vector3(0, HOMBRO_Y - 0.04, 0)} b={new THREE.Vector3(0, CUELLO_Y + 0.05, 0)} r={1.2} />
+            {/* cabeza: invisible por dentro, dibujada por fuera */}
+            <CabezaDibujo tipo={tipo} asp={asp} cara={pose.cara ?? "normal"} pos={[0, CABEZA_Y, 0]} cabeza={pose.cabeza} />
+          </group>
+          {children}
+        </group>
       </group>
-      {children}
     </group>
   );
 };
@@ -416,6 +493,10 @@ export type PoseAnimal = {
   pos: V3;
   giro: number;
   inclina?: number;
+  /** subida/bajada vertical del animal entero (negativo lo acerca al suelo: sirve para sentado/acostado) */
+  altura?: number;
+  /** giro del cuerpo sobre su eje largo (z): π lo pone panza arriba (echa), ±π/2 de lado */
+  rodar?: number;
   cabeza?: { giro?: number; cabeceo?: number; ladeo?: number };
   cara?: Cara;
   /** balanceo lateral de la cola (radianes; + la mece hacia un lado) */
@@ -435,6 +516,7 @@ export const cabezaAnimalDe = (tipo: Tipo, pose: PoseAnimal): V3 => {
   const inc = pose.inclina ?? 0;
   const hy = d.cadera + d.alto * 0.55, hz = d.largo * 0.36;
   const local = new THREE.Vector3(0, hy * Math.cos(inc) - hz * Math.sin(inc), hy * Math.sin(inc) + hz * Math.cos(inc));
+  local.y += pose.altura ?? 0;
   local.multiplyScalar(e).applyAxisAngle(new THREE.Vector3(0, 1, 0), pose.giro);
   return [pose.pos[0] + local.x, pose.pos[1] + local.y, pose.pos[2] + local.z];
 };
@@ -485,7 +567,8 @@ export const Animal: React.FC<{ tipo: Tipo; pose: PoseAnimal; id?: string }> = (
   const tip = mid.clone().add(dir2.multiplyScalar(d.cola * 0.42));
 
   return (
-    <group position={pose.pos} rotation={[0, pose.giro, 0]} scale={pose.escala ?? 1} userData={{ actor: id ?? tipo }}>
+    <group position={[pose.pos[0], pose.pos[1] + (pose.altura ?? 0), pose.pos[2]]} rotation={[0, pose.giro, 0]} scale={pose.escala ?? 1} userData={{ actor: id ?? tipo }}>
+      <group rotation={[0, 0, pose.rodar ?? 0]}>
       <group rotation={[inclina, 0, 0]}>
         {/* cuerpo invisible horizontal (sombra y choques del revisor) */}
         <mesh geometry={GEO.cuerpo} material={m.fantasma} position={[0, d.cadera * 0.85, 0]} rotation={[Math.PI / 2, 0, 0]} scale={escalaFantasmaAnimal(d)} castShadow userData={{ parte: "cuerpo" }} />
@@ -501,6 +584,7 @@ export const Animal: React.FC<{ tipo: Tipo; pose: PoseAnimal; id?: string }> = (
         <Palo a={mid} b={tip} parte="cola" r={d.colaGrosor * 0.75} />
         {an.especie === "conejo" && <mesh geometry={GEO.pata} material={matClaro} position={tip} scale={[1.5, 1.5, 1.5]} castShadow />}
         <CabezaDibujo tipo={tipo} asp={asp} cara={pose.cara ?? "normal"} pos={[0, d.cadera + d.alto * 0.55, d.largo * 0.36]} cabeza={pose.cabeza} escala={d.cabeza} />
+      </group>
       </group>
     </group>
   );
@@ -525,9 +609,70 @@ export const deRodillas = (): Partial<Pose> => ({
   piernaI: { a: 0.35, k: 1.95 },
   piernaD: { a: 0.35, k: 1.95 },
 });
-/** de un punto del mundo (local de sala) al espacio del personaje */
+/** tumbado de espaldas (durmiendo, descansando, desmayado): el cuerpo entero gira sobre la cadera
+ *  con pose.tumba; los brazos quedan rectos a los lados y las piernas apenas dobladas.
+ *  Para boca abajo usa tumba: Math.PI / 2; para el lado, combina tumba con un giro de 90° en mundo. */
+export const acostado = (): Partial<Pose> => ({
+  tumba: -Math.PI / 2,
+  altura: 0.13,
+  piernaI: { a: 0.14, k: 0.3 },
+  piernaD: { a: 0.1, k: 0.26 },
+  brazoI: { a: 0.02, r: 0.06, c: 0 },
+  brazoD: { a: 0.02, r: 0.06, c: 0 },
+  cabeza: { giro: 0.3, cabeceo: 0.12 },
+});
+/** de lado (la postura más común al dormir): cuerpo horizontal de lado (tumba + rodar), piernas suaves,
+ *  brazos apoyados delante del cuerpo */
+export const acostadoLado = (): Partial<Pose> => ({
+  tumba: -Math.PI / 2,
+  rodar: Math.PI / 2,
+  altura: 0.17,
+  piernaI: { a: 0.22, k: 0.4 },
+  piernaD: { a: 0.16, k: 0.32 },
+  brazoI: { a: 0.3, r: 0.35, c: 0.5 },
+  brazoD: { a: 0.18, r: 0.22, c: 0.35 },
+  cabeza: { cabeceo: 0.45, giro: 0.2 },
+});
+// Para el otro costado usa rodar: -Math.PI / 2 (o gira el personaje con pose.giro).
+/** en fetal: de lado con las rodillas recogidas al pecho y los brazos abrazando las piernas */
+export const acostadoFetal = (): Partial<Pose> => ({
+  tumba: -Math.PI / 2,
+  rodar: Math.PI / 2,
+  altura: 0.22,
+  piernaI: { a: 1.15, k: 1.9 },
+  piernaD: { a: 0.95, k: 1.75 },
+  brazoI: { a: 0.35, r: 0.3, c: 0.8 },
+  brazoD: { a: 0.3, r: 0.25, c: 0.7 },
+  cabeza: { cabeceo: 0.55, giro: -0.2 },
+});
+/** sentado (en el suelo o en una silla): muslos horizontales adelante, espinillas derechas al suelo,
+ *  torso erguido y los brazos apoyados en los muslos */
+export const sentado = (): Partial<Pose> => ({
+  altura: 0.5,
+  piernaI: { a: 1.45, k: 1.45 },
+  piernaD: { a: 1.35, k: 1.35 },
+  brazoI: { a: 0.55, r: 0.15, c: 0.7 },
+  brazoD: { a: 0.5, r: 0.15, c: 0.65 },
+});
+/** agachado (recogiendo algo del suelo, esperando): rodillas muy dobladas, trasero bajo, torso inclinado */
+export const agachado = (): Partial<Pose> => ({
+  altura: 0.48,
+  inclina: 0.45,
+  piernaI: { a: 1.05, k: 1.85 },
+  piernaD: { a: 1.0, k: 1.8 },
+  brazoI: { a: 0.9, r: 0.1, c: 0.4 },
+  brazoD: { a: 0.85, r: 0.1, c: 0.4 },
+});
+/** de un punto del mundo (local de sala) al espacio del personaje (el de las manos y los hijos:
+ *  pies en y = 0, ya tumbado si pose.tumba está puesto) */
 export const alPersonaje = (pose: Pose, p: V3): V3 => {
   const v = new THREE.Vector3(p[0] - pose.pos[0], p[1] - pose.pos[1], p[2] - pose.pos[2]).applyAxisAngle(ARRIBA, -pose.giro).divideScalar(pose.escala ?? 1);
+  const tum = pose.tumba ?? 0;
+  if (tum) {
+    const piv = new THREE.Vector3(0, caderaDe(pose), 0);
+    v.sub(piv).applyAxisAngle(new THREE.Vector3(1, 0, 0), -tum).add(piv);
+  }
+  if (pose.rodar) v.applyAxisAngle(ARRIBA, -pose.rodar);
   return [v.x, v.y, v.z];
 };
 
@@ -545,6 +690,44 @@ export const vivoAnimal = (pose: PoseAnimal, t: number, semilla = 0): PoseAnimal
   };
 };
 
+/** animal sentado (perro/gato en nalgas, frente erguido): el cuerpo se echa atrás con pose.inclina
+ *  (pivota en el suelo), las delanteras quedan verticales y las traseras dobladas bajo el cuerpo */
+export const sentadoAnimal = (): Partial<PoseAnimal> => ({
+  inclina: -0.5,
+  altura: -0.1,
+  // las delanteras compensan el pitch (a = inclina) para quedar verticales y llegar al suelo
+  pataDelI: { a: -0.5, k: 0.1 },
+  pataDelD: { a: -0.5, k: 0.1 },
+  pataTrasI: { a: 1.25, k: 2.2 },
+  pataTrasD: { a: 1.2, k: 2.15 },
+  cabeza: { cabeceo: 0.25 },
+});
+/** animal acostado de lado (durmiendo): el cuerpo baja al suelo con pose.altura, las patas se
+ *  estiran a lo largo del piso (delanteras adelante, traseras atrás) y la cabeza descansa */
+export const acostadoAnimal = (): Partial<PoseAnimal> => ({
+  altura: -0.36,
+  inclina: 0.08,
+  pataDelI: { a: 1.35, k: 0.1 },
+  pataDelD: { a: 1.35, k: 0.1 },
+  pataTrasI: { a: -1.3, k: 0.15 },
+  pataTrasD: { a: -1.3, k: 0.15 },
+  cabeza: { cabeceo: 0.35, ladeo: 0.15 },
+  cola: 0.3,
+});
+/** animal echado panza arriba (jugando, tumbado de espaldas): pose.rodar lo gira sobre su eje largo
+ *  hasta poner la panza al cielo; altura lo sube para que el lomo quede en el suelo y la cabeza
+ *  y las patas queden en el aire */
+export const echaAnimal = (): Partial<PoseAnimal> => ({
+  rodar: Math.PI,
+  altura: 0.78,
+  inclina: 0.06,
+  pataDelI: { a: 0.5, k: 0.4 },
+  pataDelD: { a: 0.35, k: 0.3 },
+  pataTrasI: { a: -0.45, k: 0.45 },
+  pataTrasD: { a: -0.3, k: 0.35 },
+  cabeza: { cabeceo: -0.3 },
+  cola: 0.5,
+});
 /** ciclo de trote del animal: las diagonales se mueven juntas (delantera izq + trasera der, y viceversa) */
 export const andarAnimal = (fase: number, fuerza = 1): Partial<PoseAnimal> => {
   const s = Math.sin(fase * Math.PI * 2) * fuerza;

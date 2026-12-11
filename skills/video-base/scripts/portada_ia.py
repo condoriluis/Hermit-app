@@ -36,14 +36,13 @@ URL = os.environ.get("HERMIT_URL", "http://127.0.0.1:4848").rstrip("/")
 TOPE = 8 * 60
 
 VERTICAL = ("a vertical {formato} cover image for a short video on TikTok and Instagram Reels. {estilo} {que} "
-            "Big bold title text in Spanish, exactly: \"{titulo}\" (keep every accent), huge, high contrast with a thick outline "
-            "or shadow, readable at thumbnail size. Keep the title and the main subject inside the central area: between 20% "
+            "Big bold title text in Spanish, exactly: \"{titulo}\" (keep every accent): HUGE condensed bold uppercase letters in two or three lines, filled with a bright saturated color (yellow, orange or red) with a very thick black outline and a hard drop shadow, slight energetic tilt, readable at thumbnail size. Keep the title and the main subject inside the central area: between 20% "
             "and 66% of the height and between 20% and 75% of the width. The title in two or three lines, no wider than 55% of "
             "the image. The main subject complete (never cut by a straight edge), not too big: its bottom ends above 66% of "
             "the height. The edges are background only, no text near them. No other text, no logos, no watermarks, no "
             "borders, no UI.")
 HORIZONTAL = ("a horizontal {formato} thumbnail for a YouTube video. {estilo} {que} Big bold title text in Spanish, exactly: "
-              "\"{titulo}\" (keep every accent), huge, high contrast with a thick outline or shadow, readable at thumbnail size. "
+              "\"{titulo}\" (keep every accent): HUGE condensed bold uppercase letters in two or three lines, filled with a bright saturated color (yellow, orange or red) with a very thick black outline and a hard drop shadow, slight energetic tilt, readable at thumbnail size. "
               "The title on one side, in two or three lines, no wider than 45% of the image; the main subject on the other "
               "side, complete (never cut by a straight edge). Keep the title and the main subject between 15% and 85% of the "
               "height (the top and bottom get cropped to 16:9) and away from the bottom-right corner (YouTube covers it with "

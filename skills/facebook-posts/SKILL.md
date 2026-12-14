@@ -83,6 +83,9 @@ Las imágenes no gastan créditos. No pidas permiso de gasto por ellas.
      - **Para evitar restricciones de Meta**: el texto debe parecer escrito por una persona, no generado en masa.
        Evita estructuras idénticas en cada post (mismo gancho, mismas viñetas), hashtags genéricos sin relación
        con el contenido y enlaces a productos no mencionados.
+     - **Cero cebo de engagement**: nada de «comparte», «etiqueta a», «dale like si…», «comenta +1» ni variantes —
+       Meta lo clasifica como bait y baja el alcance o marca la página. Una pregunta abierta que invite a comentar
+       por voluntad propia sí vale; ordenar que lo hagan, no.
 3. **Imagen** (`portada.png`, fase Guion), solo si `tipo` es `"foto"`. Genérala con el motor de la línea `Imágenes:` y
    el `Formato:` que toque, y deja el `.png` en la raíz (si el motor da `.jpg`, pásalo a `.png` con
    `ffmpeg -nostdin -v error -y -i origen.jpg portada.png`). Un post de Facebook con imagen rinde más que solo texto:

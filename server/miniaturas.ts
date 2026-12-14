@@ -66,15 +66,22 @@ export function miniaturas(dir: string) {
     return hecha
   }
 
+  /**
+   * El primer cuadro de un video o una foto con su proporción real, a `ALTO_CUADRO` px de alto: lo que enseña su
+   * tarjeta en las galerías hasta que pasas el ratón. Antes cada tarjeta era un video que bajaba y decodificaba su
+   * primer cuadro en 1080p: abrir «Mis videos» costaba segundos de CPU.
+   */
+  const proporcion = (archivo: string) => hecho(archivo, `scale=-2:${ALTO_CUADRO}`, `cuadro ${ALTO_CUADRO}`)
+
   return {
     /** La miniatura de una imagen: su recorte 4:3 del centro. */
     miniatura: (file: string) => hecho(file, `scale=${ANCHO}:${ALTO}:force_original_aspect_ratio=increase,crop=${ANCHO}:${ALTO}`, `${ANCHO}x${ALTO}`),
+    cuadro: proporcion,
     /**
-     * El primer cuadro de un video (la portada de un vertical), de `ALTO_CUADRO` px de alto: lo que enseña su tarjeta en las
-     * galerías hasta que pasas el ratón. Antes cada tarjeta era un video que bajaba y decodificaba su primer cuadro en
-     * 1080p: abrir «Mis videos» costaba segundos de CPU.
+     * Una foto con su proporción real, para la previa de un post de Facebook: la tarjeta enseña el post como se verá en
+     * el feed, no un recorte. Comparte el trabajo de `cuadro` (mismo filtro y misma clave).
      */
-    cuadro: (video: string) => hecho(video, `scale=-2:${ALTO_CUADRO}`, `cuadro ${ALTO_CUADRO}`)
+    previa: proporcion
   }
 }
 

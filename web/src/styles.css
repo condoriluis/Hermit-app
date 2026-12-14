@@ -225,6 +225,11 @@ input, textarea, select { font: inherit; color: inherit; }
   .videos > .pieza-card:has(> .imagen-tile.ancha),
   .videos > .pieza-card:has(> .articulo-tile) { grid-column: span 2; }
 }
+/* «Mis publicaciones»: cada post ocupa una celda y no dos como un artículo apaisado, para que en pantalla grande
+   entren cuatro por fila. `auto-fit` llena la fila cuando hay menos (no deja la columna vacía a la derecha) y el tope
+   de ancho evita que una sola publicación se estire a lo ancho de la página. */
+.videos.publicaciones { grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); align-items: start; }
+.videos.publicaciones > .pieza-card { width: 100%; max-width: 520px; justify-self: center; }
 
 /* El compositor */
 .composer { background: var(--panel-2); border: 1px solid var(--line); border-radius: 16px; padding: 12px 12px 10px 16px; transition: border-color 0.15s, box-shadow 0.15s; }
@@ -619,7 +624,7 @@ span.sub-avatar > .logo.chico svg { width: 13px; height: 13px; }
 /* En un lote, cada imagen con su mini-animación: la misma fórmula y su proporción real (una vertical se ve vertical),
    en una tira que envuelve sola. */
 /* El lote de «Pasar a video»: fichas grandes que conservan la proporción de cada imagen, con su control de movimiento. */
-.video-previa-lote { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); justify-content: center; align-items: start; gap: 12px; margin: 4px auto 0; max-width: 100%; }
+.video-previa-lote { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: center; align-items: start; gap: 12px; margin: 4px auto 0; max-width: 100%; }
 .video-previa-lote .previa-pieza { width: 100%; max-width: 100%; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
 .video-previa-lote .video-previa-caja { margin: 0; border-radius: 8px; }
 .previa-modo { display: flex; align-items: center; justify-content: center; gap: 2px; min-width: 0; color: var(--muted); font-size: 11px; }

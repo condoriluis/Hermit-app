@@ -35,6 +35,8 @@ const PRIVILEGIOS = {
   clips: esCreador,
   /** Los artículos: la card `articulo-blog`, «Mis artículos» y su configuración en Opciones. */
   articulos: esCreador,
+  /** Facebook: conectarlo en Opciones → Redes, «Mis publicaciones» y la card `facebook-posts`. */
+  facebook: esCreador,
   /** Las cards `soloCreador`: solo las ve y las usa el creador. */
   privadas: esCreador
 } as const

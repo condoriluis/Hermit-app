@@ -40,6 +40,36 @@ function limpiar(d: ArticulosConfig): ArticulosConfig {
   }
   const endpoint = vacio(d.endpoint, 200)
   if (endpoint) c.endpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`
+  const method = vacio(d.method, 10).toUpperCase()
+  if (method === 'POST' || method === 'PUT' || method === 'PATCH') c.method = method
+  const plantilla = vacio(d.plantilla, 8000)
+  if (plantilla) {
+    // La plantilla debe quedar como JSON válido una vez puestos los marcadores en null.
+    try {
+      JSON.parse(plantilla.replace(/\{\{[^}]*\}\}/g, 'null'))
+      c.plantilla = plantilla
+    } catch {
+      // Una plantilla rota no se guarda: el script usaría el formato clásico.
+    }
+  }
+  const ruta = (v: unknown) => {
+    const s = vacio(v, 100)
+    return /^[\w]+(\.[\w]+)*$/.test(s) ? s : ''
+  }
+  const resp = d.respuesta ?? {}
+  const respuesta: NonNullable<ArticulosConfig['respuesta']> = {}
+  for (const k of ['ok', 'id', 'slug'] as const) {
+    const r = ruta(resp[k])
+    if (r) respuesta[k] = r
+  }
+  if (Object.keys(respuesta).length) c.respuesta = respuesta
+  const est = d.estados ?? {}
+  const estados: NonNullable<ArticulosConfig['estados']> = {}
+  const borrador = vacio(est.borrador, 60)
+  const publicado = vacio(est.publicado, 60)
+  if (borrador) estados.borrador = borrador
+  if (publicado) estados.publicado = publicado
+  if (Object.keys(estados).length) c.estados = estados
   const cl = d.cloudinary ?? {}
   const cloudinary = {
     cloudName: vacio(cl.cloudName, 100),
@@ -48,7 +78,11 @@ function limpiar(d: ArticulosConfig): ArticulosConfig {
     folder: vacio(cl.folder, 100) || 'articulos'
   }
   if (cloudinary.cloudName || cloudinary.apiKey || cloudinary.apiSecret) c.cloudinary = cloudinary
-  if (Number.isFinite(d.categoryId) && (d.categoryId as number) > 0) c.categoryId = Math.floor(d.categoryId as number)
+  if (typeof d.categoryId === 'number' && Number.isFinite(d.categoryId) && d.categoryId > 0) c.categoryId = Math.floor(d.categoryId)
+  else {
+    const slug = vacio(d.categoryId, 100)
+    if (slug) c.categoryId = slug
+  }
   if (d.status === 'PUBLISHED' || d.status === 'DRAFT') c.status = d.status
   return c
 }

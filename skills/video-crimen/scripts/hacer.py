@@ -24,7 +24,8 @@ Lo que el agente deja en el proyecto:
   referencias son las de ../video-base/MATERIAL.md (`mixkit:`, `archive:`, `commons:`, `nasa:` o una URL de
   video); una ruta es un archivo del proyecto — los documentos y recortes de `fuentes/evidencia/` entran así.
   Se bajan una vez y su licencia queda en `FUENTES.md`.
-- `portada.png` (opcional en vertical: la pone de primer fotograma).
+- `portada.png` (en vertical va de primer fotograma, según PORTADA.md de video-base; si no está, hacer.py pone la
+  de respaldo: un cuadro del video con el titular de la primera tarjeta en Courier Prime y #ffb042).
 
 `--revisa` valida todo en un segundo y sin red ni voz: la forma de `escenas.json`, que cada `palabra` exista
 en el guion y vaya en orden, y que cada `foto`/`clip` local exista o sea una referencia bien formada. El resto
@@ -416,11 +417,21 @@ def main() -> None:
            "-movflags", "+faststart", str(final))
     sin_sonido.unlink()
 
-    # 8. La portada de primer fotograma en vertical (PORTADA.md de video-base)
-    portada_img = next((PROYECTO / p for p in ["portada.png", "public/portada.png", "portada/portada.png",
-                                              "portada/portada.jpg"] if (PROYECTO / p).exists()), None)
-    if alto > ancho and portada_img:
-        subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
+    # 8. La portada de primer fotograma en vertical (PORTADA.md de video-base). Si el agente no dejó
+    # portada.png, se genera la de respaldo: un cuadro del video con el titular de la primera tarjeta
+    # encima, en Courier Prime y el ámbar del estilo — nunca sale sin portada.
+    if alto > ancho:
+        portada_img = next((PROYECTO / p for p in ["portada.png", "public/portada.png", "portada/portada.png",
+                                                  "portada/portada.jpg"] if (PROYECTO / p).exists()), None)
+        if not portada_img:
+            portada_img = PROYECTO / "portada.png"
+            titulo = next((str(e.get("titular") or "").strip() for e in escenas
+                           if str(e.get("titular") or "").strip()), nombre)
+            subprocess.run(["node", str(BASE / "portada_sin_ia.mjs"), str(final), str(portada_img), "--titulo", titulo,
+                            "--fuente", str(SKILL / "assets" / "fonts" / "CourierPrime-Bold.ttf"),
+                            "--color", "#ffb042"], cwd=PROYECTO, check=False)
+        if portada_img.exists():
+            subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
 
     # 9. La hoja de cuadros para mirarlo de un vistazo
     reloj.paso("hoja…")

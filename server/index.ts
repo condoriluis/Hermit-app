@@ -196,15 +196,16 @@ function cardsVisibles(): Card[] {
   return permite('privadas') ? cards() : cards().filter((c) => !c.soloCreador)
 }
 
+// Las imágenes que el panel de etapas enseña en rejilla, en pequeño. También las usan las galerías y las tarjetas de
+// «Mis publicaciones», para no bajar una foto de varios MB a un cuadro de 300 px.
+const { miniatura, cuadro, previa: fotoPrevia } = miniaturas(join(APP, 'data', 'miniaturas')) // panel de etapas
 // Publicar los videos verticales terminados en TikTok e Instagram (y en las redes que se sumen), y los largos en YouTube.
 // La app que se vende aún no publica.
-const publicar = redes(APP, sessions, cards, broadcast) // redes
+const publicar = redes(APP, sessions, cards, broadcast, miniatura, fotoPrevia) // redes
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos)
 
 // Cada card de estilo enseña su último video terminado o su última imagen, en pequeño.
 const previa = previas(join(APP, 'data', 'previas'), cards, sessions) // previas de las cards
-// Las imágenes que el panel de etapas enseña en rejilla, en pequeño.
-const { miniatura, cuadro } = miniaturas(join(APP, 'data', 'miniaturas')) // panel de etapas
 // Ideas para YouTube: investigar el nicho de un canal y que Claude proponga videos con evidencia. Solo la copia
 // del creador la tiene en la app que se vende (`server/permisos.ts`); en desarrollo, siempre.
 const idear = permite('ideas') ? ideas(APP, sessions, broadcast, subirLargos?.lectura) : undefined // ideas
@@ -703,7 +704,7 @@ async function api(req: IncomingMessage, res: ServerResponse, url: URL): Promise
     if (meta && sessions.sumaVideo(meta) && pideConfirmar(res, masDeDos)) return true
   }
   if (await etapasApi(req, res, url, sessions, cards(), broadcast, miniatura)) return true // panel de etapas
-  if (await piezasApi(req, res, url, sessions, cards(), publicar?.marcas, cuadro)) return true // galerías; `publicar.marcas`, de redes
+  if (await piezasApi(req, res, url, sessions, cards(), publicar?.marcas, cuadro, miniatura, fotoPrevia)) return true // galerías; `publicar.marcas`, de redes
   if (publicar && (await publicar.api(req, res, url))) return true // redes
   if (subirLargos && (await subirLargos.api(req, res, url))) return true // videos largos de YouTube
   if (await previa.api(req, res, url)) return true // previas de las cards

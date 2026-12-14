@@ -283,7 +283,10 @@ def a_pptx(datos, slides):
         pn.alignment = PP_ALIGN.RIGHT
 
         if tipo == 'portada':
-            caja = slide.shapes.add_textbox(Inches(0.9), Inches(2.4), Inches(11.5), Inches(2.6))
+            img = s.get('imagen') or datos.get('portada_imagen')
+            tiene_img = bool(img) and os.path.exists(img)
+            # La imagen ocupa la derecha (x=9.5″): el título se queda a la izquierda para no pisarla.
+            caja = slide.shapes.add_textbox(Inches(0.9), Inches(2.4), Inches(8.4 if tiene_img else 11.5), Inches(2.6))
             tf = caja.text_frame
             tf.word_wrap = True
             p = tf.paragraphs[0]
@@ -293,9 +296,7 @@ def a_pptx(datos, slides):
                 p2 = tf.add_paragraph()
                 p2.text = str(s.get('subtitulo') or datos.get('subtitulo'))
                 p2.font.size, p2.font.color.rgb = Pt(22), pptx_color(MUTED)
-            # La imagen de portada, si la hay, a la derecha ocupando todo su alto útil.
-            img = s.get('imagen') or datos.get('portada_imagen')
-            if img and os.path.exists(img):
+            if tiene_img:
                 w, h = cuadro_imagen(img, 3.6, 4.6)
                 slide.shapes.add_picture(imagen_169(img), Inches(9.5), Inches(1.45), width=Inches(w), height=Inches(h))
         elif tipo == 'seccion':
@@ -351,11 +352,14 @@ def a_pptx(datos, slides):
 
 # ---------- presentacion.pdf ----------
 
+MM = 25.4  # una pulgada en mm: el PDF usa las mismas posiciones que el pptx, pasadas a milímetros
+
+
 def a_pdf(datos, slides):
     # 16:9 apaisado: 338 × 190 mm (proporción 16:9 como la diapositiva).
     pdf = FPDF(unit='mm', format=(338, 190))
     pdf.set_auto_page_break(False)
-    pdf.set_margins(16, 12, 16)
+    pdf.set_margins(0, 0, 0)
 
     for i, s in enumerate(slides):
         pdf.add_page()
@@ -363,65 +367,68 @@ def a_pdf(datos, slides):
         pdf.set_fill_color(*BG)
         pdf.rect(0, 0, 338, 190, 'F')
         pdf.set_fill_color(*ACENTO)
-        pdf.rect(0, 0, 338, 1.6, 'F')
-        # El número de la diapositiva, abajo a la derecha.
-        pdf.set_y(176)
-        pdf.set_font('helvetica', '', 10)
+        pdf.rect(0, 0, 338, 0.09 * MM, 'F')
+        # El número de la diapositiva, abajo a la derecha, en la misma caja que el pptx.
+        pdf.set_xy((ANCHO - 1.1) * MM, (ALTO - 0.55) * MM)
+        pdf.set_font('helvetica', '', 12)
         pdf.set_text_color(*MUTED)
-        pdf.cell(0, 6, str(i + 1), align='R')
+        pdf.cell(0.8 * MM, 0.4 * MM, str(i + 1), align='R')
 
         if tipo == 'portada':
-            pdf.set_y(62)
+            img = s.get('imagen') or datos.get('portada_imagen')
+            tiene_img = bool(img) and os.path.exists(img) and img.lower().endswith(('.png', '.jpg', '.jpeg'))
+            pdf.set_xy(0.9 * MM, 2.4 * MM)
+            pdf.set_font('helvetica', 'B', 44)
+            pdf.set_text_color(*TEXTO)
+            pdf.multi_cell((8.4 if tiene_img else 11.5) * MM, 15, limpio(s.get('titulo') or datos.get('titulo') or 'Presentación'))
+            if s.get('subtitulo') or datos.get('subtitulo'):
+                pdf.set_x(0.9 * MM)
+                pdf.set_font('helvetica', '', 22)
+                pdf.set_text_color(*MUTED)
+                pdf.multi_cell(11.5 * MM, 8, limpio(s.get('subtitulo') or datos.get('subtitulo')))
+            if tiene_img:
+                w, h = cuadro_imagen(img, 3.6 * MM, 4.6 * MM)
+                pdf.image(imagen_169(img), x=9.5 * MM, y=1.45 * MM, w=w, h=h)
+        elif tipo == 'seccion':
+            pdf.set_xy(0.9 * MM, 2.9 * MM)
+            pdf.set_font('helvetica', 'B', 40)
+            pdf.set_text_color(*ACENTO)
+            pdf.multi_cell(11.5 * MM, 14, limpio(s.get('titulo', '')))
+        elif tipo == 'cierre':
+            pdf.set_xy(0.9 * MM, 2.8 * MM)
+            pdf.set_font('helvetica', 'B', 36)
+            pdf.set_text_color(*TEXTO)
+            pdf.multi_cell(11.5 * MM, 12, limpio(s.get('titulo') or '¡Gracias!'))
+            if s.get('subtitulo'):
+                pdf.set_x(0.9 * MM)
+                pdf.set_font('helvetica', '', 20)
+                pdf.set_text_color(*MUTED)
+                pdf.multi_cell(11.5 * MM, 7, limpio(s['subtitulo']))
+        else:
+            pdf.set_xy(0.8 * MM, 0.45 * MM)
             pdf.set_font('helvetica', 'B', 30)
             pdf.set_text_color(*TEXTO)
-            pdf.multi_cell(0, 13, limpio(s.get('titulo') or datos.get('titulo') or 'Presentación'), align='C')
-            pdf.ln(2)
-            pdf.set_font('helvetica', '', 15)
-            pdf.set_text_color(*MUTED)
-            pdf.multi_cell(0, 8, limpio(s.get('subtitulo') or datos.get('subtitulo') or ''), align='C')
-            img = s.get('imagen') or datos.get('portada_imagen')
-            if img and os.path.exists(img) and img.lower().endswith(('.png', '.jpg', '.jpeg')):
-                w, h = cuadro_imagen(img, 90, 70)
-                pdf.image(imagen_169(img), x=(338 - w) / 2, y=118, w=w, h=h)
-        elif tipo == 'seccion':
-            pdf.set_y(78)
-            pdf.set_font('helvetica', 'B', 26)
-            pdf.set_text_color(*ACENTO)
-            pdf.multi_cell(0, 12, limpio(s.get('titulo', '')), align='C')
-        elif tipo == 'cierre':
-            pdf.set_y(72)
-            pdf.set_font('helvetica', 'B', 24)
-            pdf.set_text_color(*TEXTO)
-            pdf.multi_cell(0, 11, limpio(s.get('titulo') or '¡Gracias!'), align='C')
-            pdf.ln(2)
-            pdf.set_font('helvetica', '', 14)
-            pdf.set_text_color(*MUTED)
-            pdf.multi_cell(0, 8, limpio(s.get('subtitulo') or ''), align='C')
-        else:
-            pdf.set_y(14)
-            pdf.set_font('helvetica', 'B', 19)
-            pdf.set_text_color(*TEXTO)
-            pdf.multi_cell(0, 9, limpio(s.get('titulo', '')))
+            pdf.multi_cell(11.7 * MM, 10, limpio(s.get('titulo', '')))
             if s.get('subtitulo'):
-                pdf.set_x(16)
-                pdf.set_font('helvetica', '', 12)
+                pdf.set_x(0.8 * MM)
+                pdf.set_font('helvetica', '', 15)
                 pdf.set_text_color(*MUTED)
-                pdf.multi_cell(0, 6, limpio(s['subtitulo']))
-            pdf.ln(1)
-            pdf.set_draw_color(*LINEA)
-            pdf.line(16, pdf.get_y(), 322, pdf.get_y())
-            pdf.ln(4)
+                pdf.multi_cell(11.7 * MM, 6, limpio(s['subtitulo']))
             tiene_img = bool(s.get('imagen')) and os.path.exists(s['imagen']) and s['imagen'].lower().endswith(('.png', '.jpg', '.jpeg'))
-            ancho_texto = 196 if tiene_img else 306
-            pdf.set_font('helvetica', '', 12.5)
+            # Los puntos a la izquierda (6.3″ si hay imagen, 11.5″ si no), desde la misma altura del pptx.
+            tx, tw = (0.9, 6.3) if tiene_img else (0.9, 11.5)
+            ty = 1.75 if tiene_img else 1.7
+            pdf.set_xy(tx * MM, ty * MM)
+            pdf.set_font('helvetica', '', 18)
             pdf.set_text_color(*TEXTO)
             for punto in s.get('puntos') or []:
-                pdf.multi_cell(ancho_texto, 6.8, limpio(f'•  {punto}'))
-                pdf.ln(1.2)
+                pdf.set_x(tx * MM)
+                pdf.multi_cell(tw * MM, 6.5, limpio(f'•  {punto}'))
+                pdf.ln(3.5)
             if tiene_img:
-                # La imagen ocupa toda la mitad derecha, grande como en la diapositiva.
-                w, h = cuadro_imagen(s['imagen'], 100, 140)
-                pdf.image(imagen_169(s['imagen']), x=322 - w, y=30, w=w, h=h)
+                # La imagen manda en la mitad derecha, en la misma caja que el pptx (x=7.6″, hasta 5×5″).
+                w, h = cuadro_imagen(s['imagen'], 5.0 * MM, 5.0 * MM)
+                pdf.image(imagen_169(s['imagen']), x=7.6 * MM, y=1.7 * MM, w=w, h=h)
     pdf.output('presentacion.pdf')
 
 
@@ -446,43 +453,69 @@ def css_rgb(rgb):
 
 
 def vista_previa(datos, slides):
+    # Las posiciones son las mismas del pptx, en % de la diapositiva 13.333″×7.5″ (1″ = 7.5% del alto, 7.5% del ancho).
     partes = [f'''<!doctype html><html lang="es"><head><meta charset="utf-8"><title>{esc(datos.get("titulo", "Presentación"))}</title>
 <style>
 body{{margin:0;background:{css_rgb(BG)};color:{css_rgb(TEXTO)};font-family:system-ui,sans-serif;padding:28px 20px;display:flex;flex-direction:column;gap:22px;align-items:center}}
-.slide{{width:min(1040px,100%);aspect-ratio:16/9;background:{css_rgb(PANEL)};border:1px solid {css_rgb(LINEA)};border-radius:14px;padding:4.5% 5%;box-sizing:border-box;display:flex;flex-direction:column;gap:3.5%;position:relative;overflow:hidden}}
-.slide::before{{content:"";position:absolute;top:0;left:0;right:0;height:5px;background:{css_rgb(ACENTO)}}}
-.num{{position:absolute;top:12px;right:16px;font-size:12px;color:{css_rgb(MUTED)}}}
-h2{{margin:0;font-size:clamp(20px,3.6vw,34px);line-height:1.2}}
-.sub{{color:{css_rgb(MUTED)};font-size:clamp(14px,2.1vw,20px)}}
-ul{{margin:0;padding-left:1.15em;font-size:clamp(14px,2.2vw,20px);line-height:1.6}}
-li{{margin-bottom:.35em}}
-img{{max-width:46%;max-height:74%;object-fit:contain;border-radius:10px;align-self:flex-end;box-shadow:0 8px 30px rgba(0,0,0,.45)}}
-.cuerpo{{display:flex;gap:4%;flex:1;min-height:0;align-items:stretch}}
-.cuerpo>div{{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}}
-.portada{{justify-content:center;align-items:center;text-align:center}}
-.portada h2{{font-size:clamp(28px,5.2vw,52px)}}
-.portada img{{max-width:52%;max-height:56%;margin-top:3%}}
-.seccion{{justify-content:center;align-items:center;text-align:center}}
-.seccion h2{{color:{css_rgb(ACENTO)}}}
-.cierre{{justify-content:center;align-items:center;text-align:center}}
+.slide{{width:min(1040px,100%);aspect-ratio:16/9;background:{css_rgb(PANEL)};border:1px solid {css_rgb(LINEA)};border-radius:14px;position:relative;overflow:hidden;box-sizing:border-box}}
+.slide::before{{content:"";position:absolute;top:0;left:0;right:0;height:1.2%;background:{css_rgb(ACENTO)}}}
+.num{{position:absolute;top:92.5%;right:2.2%;font-size:12px;color:{css_rgb(MUTED)}}}
+.caja{{position:absolute}}
+.titulo{{font-weight:700;line-height:1.25;margin:0}}
+.sub{{color:{css_rgb(MUTED)}}}
+ul{{margin:0;padding-left:1.15em;line-height:1.5}}
+li{{margin-bottom:.4em}}
+img{{position:absolute;object-fit:contain}}
+/* contenido: título arriba a la izquierda; texto a la izquierda y/o imagen a la derecha */
+.cont-tit{{left:6%;top:6%;width:87.75%}}
+.cont-tit .titulo{{font-size:clamp(20px,3.1vw,33px)}}
+.cont-tit .sub{{font-size:clamp(13px,1.5vw,16px);margin-top:.3em}}
+.cont-txt{{top:23.3%;bottom:4%;overflow:hidden}}
+.cont-txt.con-img{{left:6.75%;width:47.25%}}
+.cont-txt.sin-img{{left:6.75%;top:22.7%;width:86.25%}}
+.cont-txt ul{{font-size:clamp(14px,1.8vw,19px)}}
+.cont-img{{left:57%;top:22.7%;max-width:37.5%;max-height:66.7%}}
+/* portada: título a la izquierda, imagen a la derecha (nunca encima) */
+.port-tit{{left:6.75%;top:32%;width:63%}}
+.port-tit.ancho{{width:86.25%}}
+.port-tit .titulo{{font-size:clamp(26px,4.6vw,48px)}}
+.port-tit .sub{{font-size:clamp(15px,2.1vw,23px);margin-top:.4em}}
+.port-img{{left:71.25%;top:19.3%;max-width:27%;max-height:61.3%}}
+/* sección y cierre: a la izquierda como en el pptx */
+.sec{{left:6.75%;top:38.7%;width:86.25%}}
+.sec .titulo{{color:{css_rgb(ACENTO)};font-size:clamp(24px,4.2vw,43px)}}
+.cie{{left:6.75%;top:37.3%;width:86.25%}}
+.cie .titulo{{font-size:clamp(22px,3.7vw,39px)}}
+.cie .sub{{font-size:clamp(14px,1.9vw,22px);margin-top:.5em}}
 </style></head><body>''']
     for i, s in enumerate(slides, 1):
         tipo = s.get('tipo', 'contenido')
-        img = ''
+        uri = ''
         if s.get('imagen') and os.path.exists(s['imagen']):
             uri = imagen_data_uri(imagen_169(s['imagen']))
-            if uri:
-                img = f'<img src="{uri}" alt="">'
+        img = f'<img class="{tipo == "portada" and "port-img" or "cont-img"}" src="{uri}" alt="">' if uri else ''
+        num = f'<div class="num">{i}</div>'
         if tipo == 'portada':
-            partes.append(f'<div class="slide portada"><div class="num">{i}</div><h2>{esc(s.get("titulo") or datos.get("titulo", ""))}</h2><div class="sub">{esc(s.get("subtitulo") or datos.get("subtitulo") or "")}</div>{img}</div>')
+            titulo = esc(s.get('titulo') or datos.get('titulo', ''))
+            sub = esc(s.get('subtitulo') or datos.get('subtitulo') or '')
+            clase = 'port-tit' if uri else 'port-tit ancho'
+            partes.append(f'<div class="slide"><div class="caja {clase}"><h2 class="titulo">{titulo}</h2>' + (f'<div class="sub">{sub}</div>' if sub else '') + '</div>' + num + img + '</div>')
         elif tipo == 'seccion':
-            partes.append(f'<div class="slide seccion"><div class="num">{i}</div><h2>{esc(s.get("titulo", ""))}</h2></div>')
+            partes.append(f'<div class="slide"><div class="caja sec"><h2 class="titulo">{esc(s.get("titulo", ""))}</h2></div>' + num + '</div>')
         elif tipo == 'cierre':
-            partes.append(f'<div class="slide cierre"><div class="num">{i}</div><h2>{esc(s.get("titulo") or "¡Gracias!")}</h2><div class="sub">{esc(s.get("subtitulo") or "")}</div></div>')
+            titulo = esc(s.get('titulo') or '¡Gracias!')
+            sub = esc(s.get('subtitulo') or '')
+            partes.append(f'<div class="slide"><div class="caja cie"><h2 class="titulo">{titulo}</h2>' + (f'<div class="sub">{sub}</div>' if sub else '') + '</div>' + num + '</div>')
         else:
+            titulo = esc(s.get('titulo', ''))
+            sub = esc(s['subtitulo']) if s.get('subtitulo') else ''
             puntos = ''.join(f'<li>{esc(p)}</li>' for p in (s.get('puntos') or []))
-            sub = f'<div class="sub">{esc(s["subtitulo"])}</div>' if s.get('subtitulo') else ''
-            partes.append(f'<div class="slide"><div class="num">{i}</div><div><h2>{esc(s.get("titulo", ""))}</h2>{sub}</div><div class="cuerpo"><div><ul>{puntos}</ul></div>{img}</div></div>')
+            clase = 'cont-txt con-img' if uri else 'cont-txt sin-img'
+            partes.append(
+                f'<div class="slide">'
+                f'<div class="caja cont-tit"><h2 class="titulo">{titulo}</h2>' + (f'<div class="sub">{sub}</div>' if sub else '') + '</div>'
+                f'<div class="caja {clase}"><ul>{puntos}</ul></div>' + num + img + '</div>'
+            )
     partes.append('</body></html>')
     with open('vista-previa.html', 'w', encoding='utf-8') as f:
         f.write(''.join(partes))

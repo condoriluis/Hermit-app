@@ -1,7 +1,34 @@
-# Redes: trabajar con la cola de TikTok e Instagram
+# Redes: trabajar con la cola de TikTok, Instagram y Facebook
 
 Cómo funciona está en la cabecera de `server/redes/index.ts` y en los ADR 0002 (TikTok por su página) y 0003 (Instagram
 por la nube). Esto es lo que un hilo necesita para mirarla o moverla sin escribir scripts nuevos.
+
+## Facebook (`server/redes/facebook.ts`)
+
+- Destinos `facebook:<id-de-página>`: cada página que administra el usuario de Meta es un destino con su cola y su ritmo,
+  igual que las cuentas de TikTok. Viven en `datos.facebook.paginas` de `redes.json` y se sincronizan de la nube en cada
+  `GET /api/redes`.
+- La conexión es OAuth con la app de Meta del usuario (`FACEBOOK_APP_ID`/`FACEBOOK_APP_SECRET`, en Opciones → Redes →
+  Facebook → «Tu app de Meta»): `conectarFacebook` abre `localhost:4815` un rato, canjea el código y entrega los tokens
+  de página a la nube (`PUT /fb/token` del Worker). El retorno `http://localhost:4815/` es el único que hay que registrar
+  en la app.
+- El Worker (`nube/src/index.ts`, rutas `/fb/…`) publica en `/{page-id}/videos` con `file_url` a su hora; no hay margen
+  de procesamiento como Instagram. `mueve` y `enLaNube` como Instagram.
+- «Quitar cuenta» en una página la borra de la nube y descarta lo programado suyo; para volver, «Reconectar».
+
+## Publicaciones de Facebook (sin video)
+
+- La card `facebook-posts` («Publicación para Facebook») convierte un tema en post de texto, foto o enlace y lo programa
+  en una página: la skill escribe `publicacion.md`/`.json`, genera `portada.png` y corre
+  `scripts/programar.mjs`, que sube la imagen y llama a la API. Queda en «Mis publicaciones» con su estado real.
+- La cola vive en el Worker (`fb/posts/` en R2): `PUT/GET/DELETE /fb/posts/<ref>` y `PUT /fb/fotos/<ref>` (imagen
+  cruda, hasta 8 MB). El cron la suelta a su hora: `/{page}/feed` para texto y enlace, `/{page}/photos` para foto.
+  `GET /fb/posts` arma la lista con los metadatos de R2, sin bajar un objeto por publicación; lo de antes de ese cambio,
+  que solo tenía `cuando`/`estado`, se lee una vez.
+- Hermit las proxya en `/api/redes/facebook/posts` (GET/POST/borrar, este último con POST {}) y
+  `/api/redes/facebook/fotos` (POST con el archivo crudo). Al subir la foto guarda una copia en `data/redes/fotos`, así la
+  tarjeta no espera a la nube y la imagen sigue viéndose después de publicarse; `?mini` sirve su recorte 4:3 en WebP
+  (`&mini` en `/api/piezas/archivo` para una portada), no la foto entera en un cuadro de 300 px.
 
 ## Antes de programar
 

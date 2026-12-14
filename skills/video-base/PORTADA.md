@@ -25,7 +25,10 @@ En la raíz del proyecto, `portada.png` (si el proyecto entrega varios vídeos, 
 
 Si el mensaje trae `Imágenes: genéralas en Google Flow…`, la imagen va con `generar_imagen` y formato `9:16`
 ([FLOW.md](FLOW.md)): los pasos de abajo, con los tres cuadros en `referencias` y el pedido sin su primer párrafo,
-diciendo `vertical 9:16` en vez de `vertical 2:3 (1024x1536)`, a `portada.jpg`. Pásala a `portada.png` y sigue en el
+diciendo `vertical 9:16` en vez de `vertical 2:3 (1024x1536)`, a `portada.jpg`. Flow la deja en ~768×1376: la pasas
+a `portada.png` **a 1080×1920** antes de seguir, o se estira blanda al pegarla:
+`ffmpeg -nostdin -v error -y -i portada.jpg -vf "scale=1080:1920:force_original_aspect_ratio=increase:flags=lanczos,crop=1080:1920" portada.png`
+(y en horizontal, `scale=1280:720:force_original_aspect_ratio=increase:flags=lanczos,crop=1280:720`). Sigue en el
 paso 4. Si `generar_imagen` o `estado_flow` la deja en fila porque ninguna cuenta puede ahora (frenadas, sin sesión o
 sin créditos), **no la esperes consultando**: Hermit la reintenta solo a la hora que dice y no se gasta nada. Haz la
 provisional del paso sin-cuenta (`portada_sin_ia.mjs`), dilo una vez —«la de Flow sale sola; dime "cámbiala" cuando
@@ -49,7 +52,7 @@ Mírala (paso 4) y sigue en el paso 5. **Con ella:**
    ```
    Use your built-in image_gen tool (do not draw with code). Generate one image with image_gen, then copy the PNG from $CODEX_HOME/generated_images/... into this working directory as portada.png. Reply only with the file name.
 
-   portada.png: a vertical 2:3 (1024x1536) cover image for a short video on TikTok and Instagram Reels. It must look like it belongs to the same video as the attached frames: same art style, colors, typography, characters and world. <LO QUE PIDE EL ESTILO, de su skill> <QUÉ SE VE: el protagonista y la escena, en una frase>. Big bold title text in Spanish, exactly: "<EL TÍTULO>" (keep every accent), huge, high contrast with a thick outline or shadow, readable at thumbnail size. Keep the title and the main subject inside the central area: between 20% and 66% of the height and between 20% and 75% of the width. The title in two or three lines, no wider than 55% of the image. The main subject complete (never cut by a straight edge), not too big: its bottom ends above 66% of the height. The edges are background only, no text near them. No other text, no logos, no watermarks, no borders, no UI.
+   portada.png: a vertical 2:3 (1024x1536) cover image for a short video on TikTok and Instagram Reels. It must look like it belongs to the same video as the attached frames: same art style, colors, typography, characters and world. <LO QUE PIDE EL ESTILO, de su skill> <QUÉ SE VE: el protagonista y la escena, en una frase>. Big bold title text in Spanish, exactly: "<EL TÍTULO>" (keep every accent), huge — the title block fills at least 15% of the image height — high contrast with a thick outline or shadow, readable at thumbnail size. Keep the title and the main subject inside the central area: between 20% and 66% of the height and between 20% and 75% of the width. The title in two or three lines, no wider than 55% of the image. The main subject complete (never cut by a straight edge), not too big: its bottom ends above 66% of the height. The edges are background only, no text near them. No other text, no logos, no watermarks, no borders, no UI.
    ```
 
 3. `codex exec --skip-git-repo-check -s workspace-write -C portada -i portada/ref-1.jpg -i portada/ref-2.jpg -i portada/ref-3.jpg - < portada/pedido.txt`
@@ -57,8 +60,12 @@ Mírala (paso 4) y sigue en el paso 5. **Con ella:**
    Codex suele fallar al copiar («setup refresh had errors»), pero la imagen ya está en
    `~/.codex/generated_images/<id>/` (la más nueva): cópiala de ahí (25 de octubre). Muévela a `portada.png`.
 4. **Mírala** entera y en chico (`-vf scale=120:-2`): que el título diga exactamente lo pedido, con sus acentos, que
-   se lea en chico y que nada importante quede en los bordes. Si falla, pídela otra vez diciendo qué corregir: lo que
-   más falla es el título o el protagonista demasiado grandes (se salen por arriba o bajan a la zona del texto).
+   se lea en chico y que nada importante quede en los bordes. **Es un gate, no una sugerencia: una portada que no
+   pasa no se entrega.** Si el título no se lee en la miniatura, se ve tímido (su bloque no llega ni al 15 % del
+   alto), se sale de la caja central, el protagonista queda cortado o el texto queda fuera de lugar, se pide otra
+   vez diciendo qué corregir, las veces que haga falta — «queda un poco ancho» o «se ve pequeño» también es
+   fallar. Lo que más falla es el título o el protagonista demasiado grandes (se
+   salen por arriba o bajan a la zona del texto).
    Con Flow, pedirla otra vez corrige el título y los lados, pero el piso se queda donde lo trae la referencia (1 de
    noviembre). Si lo de abajo pasa poco de los 1350 px y arriba sobra aire, súbela sin generar otra: 60 px, con la calle
    reflejada debajo, y `subida.png` reemplaza a `portada.png`:
@@ -84,7 +91,7 @@ estilo no la pega. Hermit la ofrece al programar el vídeo en YouTube. Se hace c
   igual):
 
   ```
-  portada.png: a horizontal 3:2 (1536x1024) thumbnail for a YouTube video. It must look like it belongs to the same video as the attached frames: same art style, colors, typography, characters and world. <LO QUE PIDE EL ESTILO> <QUÉ SE VE>. Big bold title text in Spanish, exactly: "<EL TÍTULO>" (keep every accent), huge, high contrast with a thick outline or shadow, readable at thumbnail size. The title on one side, in two or three lines, no wider than 45% of the image; the main subject on the other side, complete (never cut by a straight edge). Keep the title and the main subject between 15% and 85% of the height (the top and bottom get cropped to 16:9) and away from the bottom-right corner (YouTube covers it with the video length). The edges are background only. No other text, no logos, no watermarks, no borders, no UI.
+  portada.png: a horizontal 3:2 (1536x1024) thumbnail for a YouTube video. It must look like it belongs to the same video as the attached frames: same art style, colors, typography, characters and world. <LO QUE PIDE EL ESTILO> <QUÉ SE VE>. Big bold title text in Spanish, exactly: "<EL TÍTULO>" (keep every accent), huge — the title block fills at least 15% of the image height — high contrast with a thick outline or shadow, readable at thumbnail size. The title on one side, in two or three lines, no wider than 45% of the image; the main subject on the other side, complete (never cut by a straight edge). Keep the title and the main subject between 15% and 85% of the height (the top and bottom get cropped to 16:9) and away from the bottom-right corner (YouTube covers it with the video length). The edges are background only. No other text, no logos, no watermarks, no borders, no UI.
   ```
 
   Y se recorta a 16:9: `ffmpeg -nostdin -v error -i <la generada>.png -vf "scale=1280:-2,crop=1280:720" portada.png`.

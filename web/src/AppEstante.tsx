@@ -19,6 +19,7 @@ const GRUPOS: { titulo: string; icono: NombreIcono; produce?: Produce }[] = [
   { titulo: 'Artículos', icono: 'documento', produce: 'articulo' },
   { titulo: 'Imágenes', icono: 'imagen', produce: 'imagen' },
   { titulo: 'Presentaciones', icono: 'diapositivas', produce: 'presentacion' },
+  { titulo: 'Publicaciones', icono: 'megafono', produce: 'publicacion' },
   { titulo: 'Herramientas', icono: 'lapiz' }
 ]
 

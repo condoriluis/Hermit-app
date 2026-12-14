@@ -7,8 +7,8 @@ import { Galeria, Rejilla, usePiezas } from './Piezas'
 
 /**
  * «Mis artículos»: los artículos terminados de las skills que escriben artículos, del más nuevo al más viejo. Cada tarjeta
- * es su portada, su título y su fecha; un clic abre su hilo con el artículo en el monitor. Su ✕ manda la carpeta entera
- * (el artículo, su portada y lo publicado) a la Papelera.
+ * es su portada, su título, su fecha y su estado en el blog (publicado, borrador o sin publicar); un clic abre su hilo
+ * con el artículo en el monitor. Su ✕ manda la carpeta entera (el artículo, su portada y lo publicado) a la Papelera.
  */
 
 /** La fecha de un artículo: el día y el mes, con el año solo si no es el de ahora. */
@@ -78,6 +78,23 @@ function ArticuloDe({ articulo, onVer }: { articulo: ArticuloHecho; onVer(src: s
         <span className="pieza-titulo">{articulo.titulo}</span>
         <span className="pieza-dato">{fecha(articulo.t)}</span>
       </button>
+      {articulo.publicado?.estado === 'PUBLISHED' ? (
+        articulo.publicado.url ? (
+          <a className="insignia hecho" href={articulo.publicado.url} target="_blank" rel="noopener" title="Verlo en tu blog">
+            Publicado
+          </a>
+        ) : (
+          <span className="insignia hecho">Publicado</span>
+        )
+      ) : articulo.publicado ? (
+        <span className="insignia falta" title="Está en tu blog como borrador; ábrelo en su hilo para publicarlo">
+          Borrador
+        </span>
+      ) : (
+        <span className="insignia falta" title="Aún no se envía a tu blog; ábrelo en su hilo y pide publicarlo">
+          Sin publicar
+        </span>
+      )}
     </div>
   )
 }

@@ -797,6 +797,38 @@
     "muestra": "estilos/frutinovela.webp"
   },
   {
+    "id": "facebook-posts",
+    "title": "Publicación para Facebook",
+    "soloCreador": true,
+    "description": "Un post de Facebook a partir de un tema: el agente investiga, lo escribe con imagen o enlace y te lo deja como borrador en «Mis publicaciones», donde lo programas en las páginas que elijas.",
+    "skill": "facebook-posts",
+    "produce": "publicacion",
+    "icon": "megafono",
+    "voz": false,
+    "lote": {
+      "prefijo": "fb-"
+    },
+    "etapas": [
+      {
+        "nombre": "Encargo",
+        "listo": "encargo.md",
+        "fase": "idea"
+      },
+      {
+        "nombre": "Publicación",
+        "listo": "{publicacion.md,publicacion.json}",
+        "muestra": "{publicacion.md,publicacion.json,portada.png,imagen-prompt.md}",
+        "fase": "guion"
+      },
+      {
+        "nombre": "Lista",
+        "listo": "lista.json",
+        "muestra": "publicacion.md",
+        "fase": "entrega"
+      }
+    ]
+  },
+  {
     "id": "articulo-blog",
     "title": "Artículo para tu blog",
     "soloCreador": true,

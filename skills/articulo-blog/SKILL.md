@@ -9,12 +9,16 @@ Esta skill redacta artículos completos, atractivos y optimizados para SEO y los
 
 Genera la imagen de portada editorial en 16:9 con IA, la sube a Cloudinary **si el usuario lo configuró** en Opciones → Artículos (si no, el artículo sale sin portada alojada), genera una vista previa HTML local y registra el artículo en el blog vía su API REST.
 
+**Antes de empezar**, mira `data/articulos.json` en la raíz de la app: si no tiene `apiUrl` y `apiKey`, el blog no está conectado — dilo al usuario al inicio («queda redactado, conéctalo en Opciones → Artículos cuando quieras») y sigue trabajando igual; el artículo tiene valor aunque no se publique.
+
 ## Conexión con el blog
 
 - **URL de la API** y **llave de API**: obligatorias para publicar; las pone el usuario en Opciones → Artículos.
-- **Header de la llave** (por defecto `x-api-key`), **headers extra** (JSON) y **ruta del endpoint** (por defecto `/api/articles`): opcionales, para blogs que autentiquen o reciban distinto — por ejemplo `Authorization` con `Bearer tu-token` como llave.
+- **Header de la llave** (por defecto `x-api-key`), **headers extra** (JSON), **ruta del endpoint** (por defecto `/api/articles`), **método** (POST/PUT/PATCH), **plantilla del cuerpo**, **rutas de la respuesta** y **valores de estado**: opcionales, en «Ajustes avanzados» de Opciones → Artículos, para blogs que autentiquen, reciban o respondan distinto — por ejemplo `Authorization` con `Bearer tu-token` como llave. Sin plantilla, se envía el formato clásico de `articulo.json`.
 - **Cloudinary** (nombre, llave, secreto y carpeta): opcional; solo para alojar la portada.
-- **Categoría** (`categoryId`) y **estado por defecto** (`DRAFT` o `PUBLISHED`): también en Opciones → Artículos; el `articulo.json` puede llevar los suyos y mandan sobre los de la config.
+- **Categoría** (`categoryId`: número o slug) y **estado por defecto** (`DRAFT` o `PUBLISHED`, la intención): también en Opciones → Artículos; el `articulo.json` puede llevar los suyos y mandan sobre los de la config.
+
+Si el usuario conectó una API con plantilla propia, el script traduce: los marcadores `{{title}}`, `{{slug}}`, `{{excerpt}}`, `{{content}}`, `{{cover}}`, `{{tags}}`, `{{categoryId}}` y `{{estado}}` (el valor que la API espera para borrador/publicado) se reemplazan por los campos del artículo, y cualquier otro campo extra de `articulo.json` también sirve como `{{campo}}`. Los valores de `cuerpo` que no son marcadores viajan tal cual (constantes que la API exija).
 
 ## Estructura del artículo (`articulo.json`)
 
@@ -33,7 +37,7 @@ El artículo se genera en `articulo.json` con los siguientes campos obligatorios
 ```
 
 - **`status`**: `"DRAFT"` (borrador para revisar en el panel) o `"PUBLISHED"` (público de inmediato si el usuario lo pide o indica «publicar»). Si no lo pones, manda el estado por defecto de Opciones → Artículos.
-- **`categoryId`**: el de la categoría del blog donde va; si no lo pones, manda el de la config. Si no está en ninguno de los dos, el campo no se envía y cada blog decide si la pide.
+- **`categoryId`**: el de la categoría del blog donde va — número o slug, según la API; si no lo pones, manda el de la config. Si no está en ninguno de los dos, el campo no se envía y cada blog decide si la pide.
 - **`content`**: Redactado en HTML semántico limpio (`<p>`, `<h2>`, `<h3>`, `<ul>`, `<li>`, `<code>`, `<pre>`, `<blockquote>`, `<strong>`). Estructura con fluidez editorial:
   - **Introducción**: Contexto rápido y problema a resolver.
   - **Desarrollo**: Dividido en secciones con `<h2>` descriptivos, explicaciones técnicas claras, ejemplos de código o listas de pasos.

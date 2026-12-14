@@ -408,10 +408,19 @@ def main() -> None:
     ], check=True)
     sin_sonido.unlink(missing_ok=True)
 
-    # 7. Portada de primer fotograma en vertical
-    portada_img = primer("portada.png", "public/portada.png", "portada/portada.png")
-    if alto > ancho and portada_img:
-        subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
+    # 7. Portada de primer fotograma en vertical (PORTADA.md de video-base). Si el agente no dejó
+    # portada.png, se genera la de respaldo: un cuadro del video con el título del post encima, en
+    # Varela Round y el naranja de Reddit — nunca sale sin portada.
+    if alto > ancho:
+        portada_img = primer("portada.png", "public/portada.png", "portada/portada.png")
+        if not portada_img:
+            portada_img = PROYECTO / "portada.png"
+            subprocess.run(["node", str(BASE / "portada_sin_ia.mjs"), str(final), str(portada_img),
+                            "--titulo", str(post.get("titulo") or nombre),
+                            "--fuente", str(SKILL / "assets" / "fonts" / "VarelaRound-Regular.ttf"),
+                            "--color", "#ff4500"], cwd=PROYECTO, check=False)
+        if portada_img.exists():
+            subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
 
     # 8. Hoja de cuadros de revisión
     reloj.paso("hoja…")

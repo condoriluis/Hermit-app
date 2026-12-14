@@ -73,7 +73,7 @@ const FPS = 30
 
 /** El filtro de movimiento y acabado: escala al doble (para que el zoom no muestre bordes), zoompan con easing y
  *  paneo (o latido en el modo «respiro»), luego el acabado de edición —ligero contraste y saturación, enfoque,
- *  grano, viñeta y un fundido de entrada y salida como el de la música—. */
+ *  grano, viñeta y un fundido de salida como el de la música—. */
 function filtroVideo(w: number, h: number, modo: ModoImagenVideo, segundos: number): string {
   const cuadros = segundos * FPS
   /** `on` del zoompan va de 0 a cuadros-1; T la lleva a 0→1 para el easing. */
@@ -98,7 +98,7 @@ function filtroVideo(w: number, h: number, modo: ModoImagenVideo, segundos: numb
     'unsharp=5:5:0.35',
     'noise=alls=6:allf=t',
     'vignette',
-    'fade=t=in:st=0:d=0.4',
+    // Sin fundido de entrada: el primer cuadro es la portada que TikTok y Reels enseñan, y con el fundido salía negro.
     `fade=t=out:st=${segundos - 0.5}:d=0.5`,
     'format=yuv420p',
   ].join(',')

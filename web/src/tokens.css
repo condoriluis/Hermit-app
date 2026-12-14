@@ -52,6 +52,13 @@
   --sub-acento-varela: #22d3ee;
   --portada-golpe: #ffe600;
 
+  /* Los colores de la marca de Facebook, para la vista previa de un post (FacebookPreview.tsx): la imita, no son la
+     paleta de la app. */
+  --fb: #1877f2;
+  --fb-claro: #5b9dff;
+  --fb-fondo: #0f1419;
+  --fb-texto: #ffffff;
+
   --radio: 10px;
   --mono: 'JetBrains Mono', 'Cascadia Code', Consolas, monospace;
 

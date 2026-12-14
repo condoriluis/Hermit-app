@@ -38,7 +38,7 @@ export async function redactarYoutube(model: string, cwd: string, prompt: string
 
 type Conectar = (notificar: (method: string, value: unknown) => void, salir: (error?: Error) => void, config: Record<string, unknown>) => Pick<CodexRpc, 'ready' | 'request' | 'close'>
 /** `instruccion`: la de otro uso, como la ayuda de «Pedir una mejora» (server/comunidad.ts). */
-export async function redactarCodexYoutube(model: string, cwd: string, prompt: string, imagenes: string[], esquema?: Record<string, unknown>, conectar: Conectar = (notificar, salir, config) => new CodexRpc(notificar, salir, config), effort?: string, instruccion = INSTRUCCION) {
+export async function redactarCodexYoutube(model: string, cwd: string, prompt: string, imagenes: string[], esquema?: Record<string, unknown>, conectar: Conectar = (notificar, salir, config) => new CodexRpc(notificar, salir, config), effort?: string, instruccion = INSTRUCCION, permiteWeb = false) {
   let threadId = ''
   let texto = ''
   let terminar!: (texto: string) => void
@@ -48,7 +48,8 @@ export async function redactarCodexYoutube(model: string, cwd: string, prompt: s
   const rpc = conectar((method, value) => {
     const p = value as { threadId?: string; item?: { type: string; text?: string }; turn?: { status: string; error?: { message?: string } } }
     if (p.threadId && p.threadId !== threadId) return
-    if (method === 'item/started' && p.item && !['userMessage', 'agentMessage', 'reasoning'].includes(p.item.type)) {
+    // Con `permiteWeb` la búsqueda en la red es la herramienta esperada; sin ella, cualquier otra sigue prohibida.
+    if (method === 'item/started' && p.item && !['userMessage', 'agentMessage', 'reasoning'].includes(p.item.type) && !(permiteWeb && p.item.type === 'webSearch')) {
       fallar(new Error('La recomendación intentó usar una herramienta fuera del análisis. Reintenta con las imágenes y datos preparados.'))
       rpc.close()
     }
@@ -57,7 +58,7 @@ export async function redactarCodexYoutube(model: string, cwd: string, prompt: s
       if (p.turn?.status === 'completed') terminar(texto)
       else fallar(errorRedactorYoutube('Codex', p.turn?.status ?? '', p.turn?.error?.message ?? ''))
     }
-  }, (error) => fallar(error ?? new Error('Se cerró el agente de recomendaciones.')), { mcp_servers: {}, web_search: 'disabled', project_doc_max_bytes: 0 })
+  }, (error) => fallar(error ?? new Error('Se cerró el agente de recomendaciones.')), { mcp_servers: {}, web_search: permiteWeb ? 'live' : 'disabled', project_doc_max_bytes: 0 })
   const reloj = setTimeout(() => { fallar(new Error('La recomendación tardó demasiado. Puedes reintentar.')); rpc.close() }, 180_000)
   try {
     await rpc.ready

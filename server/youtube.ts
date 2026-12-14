@@ -86,8 +86,22 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   let eliminando = false
   const conectado = () => !!credenciales.leer(REFRESH)
   const puedeProgramar = () => conectado() && credenciales.leer(PERMISOS).split(' ').includes('https://www.googleapis.com/auth/youtube.force-ssl')
+  /** La última vez que se pidió la foto del canal que faltaba: se reintenta como mucho cada minuto. */
+  let fotoPedida = 0
   function estado(): ConexionYoutube {
     if (permiso && permiso.hasta < Date.now()) { permiso = null; error = 'La conexión con Google venció. Pulsa «Conectar canal» para intentarlo otra vez.' }
+    // Canales conectados antes de que se guardara la foto: se pide una vez al canal y se guarda; la web lo ve en su próxima lectura.
+    if (conectado() && datos.cuenta && !datos.cuenta.foto && Date.now() - fotoPedida > 60000) {
+      fotoPedida = Date.now()
+      void cuenta()
+        .then((c) => {
+          if (c.foto && datos.cuenta?.id === c.id && !datos.cuenta.foto) {
+            datos.cuenta = { ...datos.cuenta, foto: c.foto }
+            guardarDatos()
+          }
+        })
+        .catch(() => {})
+    }
     return { cliente: !!credenciales.leer(CLIENTE), cuenta: conectado() ? datos.cuenta : null, conectando: !!permiso || autorizando, error, programar: puedeProgramar() }
   }
   async function canjear(body: URLSearchParams) {
@@ -112,10 +126,11 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
   async function cuenta(): Promise<CuentaYoutube> {
     const res = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', { headers: { authorization: `Bearer ${await token()}` }, signal: AbortSignal.timeout(30_000) })
     if (!res.ok) throw await errorYoutube(res)
-    const j = await res.json() as { items?: { id: string; snippet: { title: string } }[] }
+    const j = await res.json() as { items?: { id: string; snippet: { title: string; thumbnails?: Record<string, { url?: string }> } }[] }
     const canal = j.items?.[0]
     if (!canal) throw new Error('La cuenta elegida no tiene un canal de YouTube. Conecta la cuenta que lo administra.')
-    return { id: canal.id, nombre: canal.snippet.title }
+    const t = canal.snippet.thumbnails
+    return { id: canal.id, nombre: canal.snippet.title, foto: t?.high?.url ?? t?.medium?.url ?? t?.default?.url }
   }
   const recomendar = recomendacionesYoutube(app, async (recurso, params) => {
     const q = new URLSearchParams(params)

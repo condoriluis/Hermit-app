@@ -23,6 +23,7 @@ import { MisArticulos } from './MisArticulos'
 import { MisImagenes } from './MisImagenes'
 import { EstudioImagenes } from './EstudioImagenes'
 import { MisPresentaciones } from './MisPresentaciones'
+import { MisPublicaciones } from './MisPublicaciones'
 import { Modelos3D } from './Modelos3D' // modelos 3D
  // la biblioteca de música
 import { abrirPublicacion, Comunidad } from './Comunidad' // comunidad
@@ -138,7 +139,9 @@ export function App() {
         if (push.type === 'envivo-texto') dispatchEvent(new CustomEvent('hermit-envivo-texto', { detail: push })) // clips en vivo
         if (push.type === 'redes') {
           dispatchEvent(new CustomEvent('hermit-redes', { detail: push.aviso }))
+          if (push.borrador) dispatchEvent(new CustomEvent('hermit-borrador', { detail: push.borrador.pasos })) // el agente escribe posts de Facebook
           if (push.acabo) avisarTanda(push.acabo)
+          if (push.foto) dispatchEvent(new CustomEvent('hermit-red-foto', { detail: push.foto })) // la foto de una cuenta llegó
         } // redes
         // Cambió la carpeta de un hilo: su panel de etapas vuelve a leer su avance.
         if (push.type === 'etapas') dispatchEvent(new CustomEvent('hermit-etapas', { detail: push.sessionId })) // panel de etapas
@@ -505,6 +508,18 @@ export function App() {
           </span>{' '}
           Mis presentaciones
         </button>
+        {(!VENTA || creador) && (
+          <button
+            className={`new-chat${view.kind === 'galeria' && view.tipo === 'publicacion' ? ' active' : ''}`}
+            onClick={() => go({ kind: 'galeria', tipo: 'publicacion' })}
+            title={plegada ? 'Mis publicaciones' : undefined}
+          >
+            <span className="new-chat-icon">
+              <Icono de="megafono" />
+            </span>{' '}
+            Mis publicaciones
+          </button>
+        )}
         {/* modelos 3D */}
         <button className={`new-chat${view.kind === 'modelos3d' ? ' active' : ''}`} onClick={() => go({ kind: 'modelos3d' })} title={plegada ? 'Modelos 3D' : undefined}>
           <span className="new-chat-icon">
@@ -647,6 +662,7 @@ export function App() {
         {view.kind === 'imagenes' && <EstudioImagenes models={models} imagenId={view.imagenId} abrir={(imagenId) => go({ kind: 'imagenes', imagenId })} cards={cards} sessions={sessions} />}
         {(!VENTA || creador) && view.kind === 'galeria' && view.tipo === 'articulo' && <MisArticulos cards={cards} sessions={sessions} />}
         {view.kind === 'galeria' && view.tipo === 'presentacion' && <MisPresentaciones cards={cards} sessions={sessions} />}
+        {(!VENTA || creador) && view.kind === 'galeria' && view.tipo === 'publicacion' && <MisPublicaciones cards={cards} sessions={sessions} />}
         {newCard && draftId && (
           <div className="avisos-nuevo">
             {proyectoNuevo && view.kind === 'new' && (

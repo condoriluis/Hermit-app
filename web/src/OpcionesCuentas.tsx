@@ -491,6 +491,7 @@ const OTROS: Record<OtroAgente, { titulo: string; logo: string; como: 'ventana' 
     como: 'navegador',
     beta: true,
     texto: 'Hermit trabaja con tu cuenta de Devin (la de Cognition: la misma con la que entras en Devin o en Windsurf). La cuenta se autoriza en el navegador; si ya tienes sesión ahí, entra sola.',
+    ayuda: 'No cierres la pestaña del navegador hasta que aparezca «Cuenta conectada» en Opciones. Si la cierras antes, la conexión falla.',
     uso: 'https://app.devin.ai',
     salir: true
   }
@@ -604,7 +605,7 @@ export function CuentaAgente({ p, aviso = false, onFalta }: { p: OtroAgente; avi
       {espera && !espera.url && o.abreSolo && <div className="fila-extra small">{espera.arranque ? <Arranque texto={o.abreSolo} {...espera.arranque} /> : o.abreSolo}</div>}
       {espera?.url && (
         <p className="fila-extra small">
-          Autoriza la cuenta en la pestaña que se abrió. Al terminar, esto se actualiza solo.{' '}
+          Autoriza la cuenta en la pestaña que se abrió. <b>No la cierres</b> hasta que aparezca «Cuenta conectada» aquí. Al terminar, esto se actualiza solo.{' '}
           <a href={espera.url} target="_blank" rel="noreferrer">
             Abrir la página de inicio de sesión ↗
           </a>

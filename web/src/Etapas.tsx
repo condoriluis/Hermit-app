@@ -341,11 +341,22 @@ function Muestra({ sessionId, archivos, writing, copiar }: { sessionId: string; 
   const videos = archivos.filter((a) => kind(a.ruta) === 'video')
   const audios = archivos.filter((a) => kind(a.ruta) === 'audio')
   const html = archivos.filter((a) => kind(a.ruta) === 'html').at(-1)
+  // El prompt de la imagen (imagen-prompt.md) se muestra como badge debajo de la imagen, no como texto normal.
+  const imagenPrompt = archivos.find((a) => a.ruta.endsWith('imagen-prompt.md'))
+  const [promptTexto, setPromptTexto] = useState('')
+  // Leer el contenido del prompt de la imagen
+  useEffect(() => {
+    if (!imagenPrompt) return void setPromptTexto('')
+    fetch(src(imagenPrompt))
+      .then((r) => r.text())
+      .then((t) => setPromptTexto(t.trim()))
+      .catch(() => setPromptTexto(''))
+  }, [imagenPrompt, src])
   // Los textos de la etapa: el legible (.md) por defecto; si hay más de uno, arriba sale para cambiar (p. ej. el
-  // `articulo.json` del blog, que se ve formateado).
+  // `articulo.json` del blog, que se ve formateado). Excluimos imagen-prompt.md.
   const [elegido, setElegido] = useState('')
   const [grande, setGrande] = useState('')
-  const textos = archivos.filter((a) => kind(a.ruta) === 'texto')
+  const textos = archivos.filter((a) => kind(a.ruta) === 'texto' && !a.ruta.endsWith('imagen-prompt.md'))
   const text = textos.find((a) => a.ruta === elegido) ?? textos.filter((a) => !/\.json$/i.test(a.ruta)).at(-1) ?? textos.at(-1)
   return (
     <>
@@ -392,6 +403,12 @@ function Muestra({ sessionId, archivos, writing, copiar }: { sessionId: string; 
               <img className="etapa-nuevo" src={images.length > 2 ? `${src(i)}&mini` : src(i)} alt={i.ruta} loading="lazy" decoding="async" />
             </button>
           ))}
+        </div>
+      )}
+      {promptTexto && (
+        <div className="etapa-prompt-imagen">
+          <span className="etapa-prompt-rotulo">Prompt de imagen</span>
+          <span className="etapa-prompt-texto">{promptTexto}</span>
         </div>
       )}
       {grande && (

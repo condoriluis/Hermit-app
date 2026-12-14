@@ -531,6 +531,21 @@ def main() -> None:
     # La portada de un render anterior no se pega a este video: sale de este video, y la etapa Portada queda
     # pendiente solo cuando el nuevo ya está. Si el render falla, la vieja sigue con el video viejo.
     (RAIZ / "portada.png").unlink(missing_ok=True)
+    # Si el agente no trae portada propia, la de respaldo (PORTADA.md): un cuadro del video con el título
+    # del primer momento en Archivo Black y la menta del estilo — el video nunca sale sin portada. La etapa
+    # Portada la puede cambiar por la generada con IA: se vuelve a estampar con portada.mjs y listo.
+    if datos["alto"] > datos["ancho"]:
+        portada = RAIZ / "portada.png"
+        titulo = next((str(e.get("titulo") or e.get("subtitulo") or "").strip()
+                       for e in escenas if str(e.get("titulo") or e.get("subtitulo") or "").strip()),
+                      str((plan.get("intro") or {}).get("titulo") or "").strip() or RAIZ.name)
+        if not portada.exists():
+            subprocess.run(["node", str(BASE / "portada_sin_ia.mjs"), "out/final.mp4", str(portada),
+                            "--titulo", titulo,
+                            "--fuente", str(BASE.parent / "assets" / "fonts" / "ArchivoBlack-Regular.ttf"),
+                            "--color", "#8ef0c8"], cwd=RAIZ, check=False)
+        if portada.exists():
+            correr(["node", str(BASE / "portada.mjs"), "out/final.mp4", str(portada)], "la portada")
     print("  la hoja de contacto…", flush=True)
     correr(["node", str(BASE / "hoja.mjs"), "out/final.mp4", "revision/hoja.png", "--cada", "1.5"], "la hoja")
     print(f"✓ listo: out/final.mp4 ({dur:.0f} s). Mira revision/hoja.png: cada foto o video debe verse en su momento y "

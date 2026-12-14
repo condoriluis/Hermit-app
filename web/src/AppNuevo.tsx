@@ -165,20 +165,20 @@ export function NewSession(props: {
   // recuerda el último; una idea de YouTube ya lo trae escrito en el mensaje (`Formato: horizontal`), y ese manda.
   // La card de imágenes ofrece además las otras proporciones que Nano Banana compone (`FORMATOS_IMAGEN`); el mensaje
   // lleva la proporción tal cual (`Formato: 1:1`).
-  const esImagen = card.produce === 'imagen'
+  const esImagen = card.produce === 'imagen' || card.produce === 'publicacion'
   const formatoOpciones = esImagen ? FORMATOS_IMAGEN : FORMATOS_ENCUEADRE
   const tokensFormato = esImagen ? [...formatoOpciones.map((o) => o.valor), 'vertical', 'horizontal', 'cuadrada'] : formatoOpciones.map((o) => o.valor)
   const [formatos, setFormatos] = useStored<Record<string, string>>('formato', {})
   const formatoEscrito = new RegExp(`^Formato: (${tokensFormato.join('|')})\\s*$`, 'm').exec(props.draft?.text ?? '')?.[1]
   // Las presentaciones son 16:9 por defecto (skills/presentaciones); las imágenes, 9:16; el video, vertical.
-  const formatoPorDefecto = card.produce === 'presentacion' ? 'horizontal' : esImagen ? '9:16' : 'vertical'
+  const formatoPorDefecto = card.produce === 'presentacion' ? 'horizontal' : esImagen ? (card.produce === 'publicacion' ? '1:1' : '9:16') : 'vertical'
   const formato = formatoReal(formatoEscrito ?? formatos[card.id] ?? formatoPorDefecto, esImagen)
   const formatoActual = formatoOpciones.find((o) => o.valor === formato) ?? formatoOpciones[0]
   // Los controles del compositor los decide lo que produce la card (`produce`), no sus etapas: el video lleva
   // formato, duración, voz, música e imágenes; las imágenes y las presentaciones llevan formato e imágenes (la
   // proporción de las diapositivas o de cada imagen); el artículo solo el motor de su portada.
   const conVideo = card.produce === 'video'
-  const conFormato = conVideo || card.produce === 'imagen' || card.produce === 'presentacion'
+  const conFormato = conVideo || card.produce === 'imagen' || card.produce === 'presentacion' || card.produce === 'publicacion'
   const conImagenes = !!card.produce
   // Solo las cards con `clips` (las que se arman con clips de Flow) reparten la duración en
   // clips de 8 s; las demás la toman como la duración total del video (`video-base/DURACION.md`).

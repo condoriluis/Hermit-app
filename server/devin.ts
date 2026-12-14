@@ -31,6 +31,8 @@ const MODELOS = join(DATOS, 'modelos.json')
 const CUENTA = join(DATOS, 'cuenta.json')
 /** «Salir» no puede borrar la credencial del propio Devin: deja esta marca y `lanzar` pide reconectar, como los demás. */
 const SALIO = join(DATOS, 'salio')
+/** Marca persistente: si existe, la próxima conexión fuerza el navegador (el usuario cerró sesión). */
+const FORZAR = join(DATOS, 'forzar')
 const SIN_CUENTA = 'Conecta tu cuenta de Devin en Opciones.'
 /** El enlace que imprime mientras espera el navegador, si lo da. */
 const ENLACE = /https?:\/\/\S+/i
@@ -46,8 +48,6 @@ const ENLACE = /https?:\/\/\S+/i
  */
 /** Si la llave guardada ya no sirve (venceu o se revocó), el siguiente `authenticate` va por el navegador. */
 let llaveMala = false
-/** «Conectar» en Opciones fuerza el `authenticate` (llave o navegador): sin él, un proceso nuevo usaría lo guardado. */
-let forzar = false
 
 /** Los `credentials.toml` que el Devin del usuario puede tener, del más probable al repesca. */
 function rutasCredenciales(): string[] {
@@ -62,6 +62,7 @@ function rutasCredenciales(): string[] {
 
 function apiKey(): string | undefined {
   if (llaveMala) return undefined
+  if (existsSync(FORZAR)) return undefined // Si el usuario cerró sesión, ignora credenciales guardadas para abrir el navegador
   if (process.env.WINDSURF_API_KEY) return process.env.WINDSURF_API_KEY
   for (const ruta of rutasCredenciales()) {
     try {
@@ -79,7 +80,14 @@ function apiKey(): string | undefined {
  * usa solo: mandarle `authenticate` sería redundante, y sin llave abre el navegador sin necesidad.
  */
 function credenciales(): boolean {
-  return !!apiKey() || rutasCredenciales().some((r) => existsSync(r))
+  if (existsSync(FORZAR)) {
+    console.log('[Devin] FORZAR existe, ignora credenciales')
+    return false // Si el usuario cerró sesión, ignora credenciales guardadas para abrir el navegador
+  }
+  const tieneApiKey = !!apiKey()
+  const tieneArchivo = rutasCredenciales().some((r) => existsSync(r))
+  console.log('[Devin] credenciales(): apiKey=', tieneApiKey, 'archivo=', tieneArchivo)
+  return tieneApiKey || tieneArchivo
 }
 
 /** Lo que la sesión dice de los modelos, como los guarda Hermit para el catálogo. Y deja la marca de cuenta conectada. */
@@ -108,6 +116,8 @@ const SABOR: SaborAcp = {
     return { command: exe, args: ['acp'], env: entornoSinLlaves() }
   },
   alTexto(linea) {
+    // Log temporal para depurar qué imprime Devin
+    if (login) console.log('[Devin]', linea)
     if (login && !login.url) {
       const m = ENLACE.exec(linea)
       if (m) login.url = m[0].replace(/[),.;\]]+$/, '')
@@ -115,7 +125,13 @@ const SABOR: SaborAcp = {
   },
   // Con credenciales guardadas el proceso se autentica solo y no hace falta `authenticate` (que sin llave abre el
   // navegador). Solo se manda al conectar la cuenta o cuando no hay nada guardado.
-  autenticar: () => (forzar || !credenciales() ? 'devin-browser' : undefined),
+  autenticar: () => {
+    const forzar = existsSync(FORZAR)
+    const tieneCredenciales = credenciales()
+    const resultado = forzar || !tieneCredenciales ? 'devin-browser' : undefined
+    console.log('[Devin] autenticar(): forzar=', forzar, 'tieneCredenciales=', tieneCredenciales, 'resultado=', resultado)
+    return resultado
+  },
   authMeta: () => {
     const key = apiKey()
     return key ? { api_key: key } : undefined
@@ -123,7 +139,8 @@ const SABOR: SaborAcp = {
   modo: 'bypass',
   sinCuenta: SIN_CUENTA,
   alVerModelos: guardarModelos,
-  compartido: true
+  compartido: true,
+  esperaInicio: () => 60_000 // 60 segundos para el authenticate con navegador
 }
 
 export const startDevin = (opts: AgentOptions): AgentRun => startAcp(SABOR, opts)
@@ -162,7 +179,7 @@ export async function modelosDevin(): Promise<Model[]> {
 
 /** La cuenta es el flujo ACP: «conectada» es tenerla marcada o la llave del Devin del usuario. */
 export function cuentaDevin(): CuentaClaude {
-  const conectada = !!rutaAgente('devin') && !existsSync(SALIO) && (existsSync(CUENTA) || !!apiKey()) && !login
+  const conectada = !!rutaAgente('devin') && !existsSync(SALIO) && !existsSync(FORZAR) && (existsSync(CUENTA) || !!apiKey()) && !login
   return {
     conectada,
     quien: conectada ? 'Cuenta de Devin' : undefined,
@@ -191,13 +208,14 @@ export async function conectarDevin(): Promise<CuentaClaude> {
     if (!exe) throw new Error('Devin aún no está descargado.')
     rmSync(SALIO, { force: true })
     // Con llave guardada se prueba primero (sin navegador); si ya no sirve, una vez por el flujo del navegador.
-    forzar = true
     try {
       for (let intento = 0; ; intento++) {
         try {
           // Proceso nuevo siempre: el compartido vivo se autenticó con las credenciales de antes.
           cerrarCompartida(SABOR)
           await probar((c) => (este.c = c))
+          // Éxito: borra la marca de forzar navegador
+          rmSync(FORZAR, { force: true })
           return
         } catch (e) {
           if (intento === 0 && apiKey()) {
@@ -207,13 +225,16 @@ export async function conectarDevin(): Promise<CuentaClaude> {
           throw e
         }
       }
-    } finally {
-      forzar = false
+    } catch (e) {
+      if (login === este) {
+        const mensaje = e instanceof Error ? e.message : String(e)
+        // Mensaje más claro si el usuario cerró la pestaña antes de tiempo
+        fallo = /timeout|cancel/i.test(mensaje)
+          ? 'No se terminó de autorizar la cuenta. Probablemente cerraste la pestaña del navegador antes de tiempo. Vuelve a conectar y espera a que aparezca «Cuenta conectada» antes de cerrar la pestaña.'
+          : mensaje
+      }
     }
   })()
-    .catch((e) => {
-      if (login === este) fallo = e instanceof Error ? e.message : String(e)
-    })
     .finally(() => {
       if (login === este) login = undefined
     })
@@ -235,5 +256,6 @@ export function salirDevin(): CuentaClaude {
   rmSync(MODELOS, { force: true })
   mkdirSync(DATOS, { recursive: true })
   guardar(SALIO, '')
+  guardar(FORZAR, '') // Marca persistente: la próxima conexión fuerza el navegador
   return cuentaDevin()
 }

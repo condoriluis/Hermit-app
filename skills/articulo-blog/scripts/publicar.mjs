@@ -2,7 +2,8 @@
 // sube la portada a su Cloudinary si lo configuró, genera una vista previa HTML local y envía el
 // artículo a la API del blog. La config vive en <app>/data/articulos.json; también valen variables
 // de entorno (ARTICULOS_API_URL, ARTICULOS_API_KEY, ARTICULOS_AUTH_HEADER, ARTICULOS_HEADERS,
-// ARTICULOS_ENDPOINT, CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER).
+// ARTICULOS_ENDPOINT, ARTICULOS_METHOD, ARTICULOS_BODY, ARTICULOS_RESPUESTA, ARTICULOS_ESTADOS,
+// CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET, CLOUDINARY_FOLDER).
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, resolve } from 'node:path'
@@ -40,14 +41,40 @@ function cargarConfiguracion() {
       : cl.cloudName && cl.apiKey && cl.apiSecret
         ? { cloudName: cl.cloudName, apiKey: cl.apiKey, apiSecret: cl.apiSecret, folder: cl.folder || 'articulos' }
         : null
+  // Las rutas de la respuesta (ok/id/slug) y los valores de estado: la variable de entorno, si es un
+  // JSON con esas claves, manda sobre lo guardado; si no, queda lo del archivo.
+  const rutasDe = (o, envTxt) => {
+    const limpio = (x) => {
+      const r = {}
+      if (x && typeof x === 'object' && !Array.isArray(x))
+        for (const k of ['ok', 'id', 'slug']) if (typeof x[k] === 'string' && x[k].trim()) r[k] = x[k].trim()
+      return r
+    }
+    return { ...limpio(o), ...limpio(leerHeaders(envTxt)) }
+  }
+  const valoresDe = (o, envTxt) => {
+    const limpio = (x) => {
+      const r = {}
+      if (x && typeof x === 'object' && !Array.isArray(x))
+        for (const k of ['borrador', 'publicado']) if (typeof x[k] === 'string' && x[k].trim()) r[k] = x[k].trim()
+      return r
+    }
+    return { ...limpio(o), ...limpio(leerHeaders(envTxt)) }
+  }
+  const metodo = (env.ARTICULOS_METHOD || guardada.method || 'POST').toUpperCase()
+  const cat = guardada.categoryId
   return {
     apiUrl: (env.ARTICULOS_API_URL || guardada.apiUrl || '').replace(/\/+$/, ''),
     apiKey: env.ARTICULOS_API_KEY || guardada.apiKey || '',
     authHeader: env.ARTICULOS_AUTH_HEADER || guardada.authHeader || 'x-api-key',
     headers: leerHeaders(env.ARTICULOS_HEADERS || guardada.headers),
     endpoint: env.ARTICULOS_ENDPOINT || guardada.endpoint || '/api/articles',
+    method: metodo === 'PUT' || metodo === 'PATCH' ? metodo : 'POST',
+    plantilla: env.ARTICULOS_BODY || guardada.plantilla || '',
+    respuesta: rutasDe(guardada.respuesta, env.ARTICULOS_RESPUESTA),
+    estados: valoresDe(guardada.estados, env.ARTICULOS_ESTADOS),
     cloudinary,
-    categoryId: Number(guardada.categoryId) || 0,
+    categoryId: typeof cat === 'number' && Number.isFinite(cat) && cat > 0 ? cat : typeof cat === 'string' && cat.trim() ? cat.trim() : 0,
     status: guardada.status === 'PUBLISHED' ? 'PUBLISHED' : 'DRAFT'
   }
 }
@@ -91,11 +118,11 @@ async function subirACloudinary(archivo, config) {
 }
 
 /** Genera una vista previa HTML elegante e independiente para revisar el artículo aunque esté en DRAFT. */
-function generarVistaPreviaHtml(payload, proyDir, respuesta, config) {
+function generarVistaPreviaHtml(payload, proyDir, slug, config) {
   const fecha = new Date().toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' })
   const tagsHtml = payload.tags.map((t) => `<span class="tag">#${t}</span>`).join(' ')
   // La dirección pública es la misma que queda en publicado.json: la API no devuelve `url`, solo el slug.
-  const urlPublico = `${config.apiUrl}/blog/${respuesta.slug}`
+  const urlPublico = `${config.apiUrl}/blog/${slug}`
 
   const html = `<!DOCTYPE html>
 <html lang="es">
@@ -255,7 +282,7 @@ function generarVistaPreviaHtml(payload, proyDir, respuesta, config) {
       ${payload.content}
     </div>
     <div class="acciones">
-      <span style="color:var(--muted); font-size:13px;">Slug: <code>${respuesta.slug}</code></span>
+      <span style="color:var(--muted); font-size:13px;">Slug: <code>${slug ?? ''}</code></span>
       <a class="btn" href="${payload.status === 'PUBLISHED' ? urlPublico : `${config.apiUrl}/admin/articles`}" target="_blank" rel="noopener">
         ${payload.status === 'PUBLISHED' ? 'Ver en Producción ↗' : 'Abrir en el panel del blog ↗'}
       </a>
@@ -306,8 +333,12 @@ async function main() {
     }
   }
 
+  // La intención es borrador o publicado; el valor concreto que entiende la API viene de la config
+  // (`estados`), porque cada sistema lo llama distinto: `draft`/`publish`, `borrador`/`publicado`, 0/1…
   const status = forzarPublicar || data.status === 'PUBLISHED' || (!data.status && config.status === 'PUBLISHED') ? 'PUBLISHED' : 'DRAFT'
-  const categoryId = Number(data.categoryId) || config.categoryId
+  const estadoValor = status === 'PUBLISHED' ? config.estados.publicado || 'PUBLISHED' : config.estados.borrador || 'DRAFT'
+  // La categoría: la del artículo (número o slug), si no la de la config; sin ninguna, el campo no viaja.
+  const categoria = data.categoria ?? data.categoryId ?? (config.categoryId || undefined)
   const payload = {
     title: String(data.title || '').trim(),
     slug: data.slug ? String(data.slug).trim() : undefined,
@@ -315,8 +346,8 @@ async function main() {
     content: String(data.content || '').trim(),
     cover: coverUrl,
     // Sin categoría ni en el artículo ni en la config, el campo no viaja: cada blog decide si la pide.
-    ...(categoryId ? { categoryId } : {}),
-    status,
+    ...(categoria ? { categoryId: categoria } : {}),
+    status: estadoValor,
     tags: Array.isArray(data.tags) ? data.tags.map((t) => String(t).trim()).filter(Boolean) : []
   }
 
@@ -325,33 +356,69 @@ async function main() {
     process.exit(1)
   }
 
-  console.log(`Publicando en ${config.apiUrl}${config.endpoint} (${payload.status})...`)
+  // El cuerpo que viaja: la plantilla de la config con sus marcadores {{campo}} sustituidos por el
+  // valor real (cada marcador se escribe como valor JSON, con o sin comillas en la plantilla), o el
+  // payload clásico si no hay plantilla. Los campos extra del articulo.json también sirven de marcador.
+  const campos = {
+    title: payload.title,
+    slug: payload.slug,
+    excerpt: payload.excerpt,
+    content: payload.content,
+    cover: coverUrl,
+    tags: payload.tags,
+    categoryId: categoria ?? null,
+    estado: estadoValor,
+    ...Object.fromEntries(Object.entries(data).filter(([k]) => !(k in payload)))
+  }
+  let cuerpo
+  if (config.plantilla) {
+    const texto = config.plantilla.replace(/"{{\s*([\w-]+)\s*}}"|{{\s*([\w-]+)\s*}}/g, (_m, entreComillas, suelto) => JSON.stringify(campos[entreComillas ?? suelto] ?? null))
+    try {
+      JSON.parse(texto)
+    } catch {
+      console.error('La plantilla del cuerpo en Opciones → Artículos no queda como JSON válido con los campos del artículo.')
+      process.exit(1)
+    }
+    cuerpo = texto
+  } else {
+    cuerpo = JSON.stringify(payload)
+  }
+
+  console.log(`Publicando en ${config.apiUrl}${config.endpoint} (${config.method}, ${payload.status})...`)
   const res = await fetch(`${config.apiUrl}${config.endpoint}`, {
-    method: 'POST',
+    method: config.method,
     headers: {
       'Content-Type': 'application/json',
       ...config.headers,
       [config.authHeader]: config.apiKey
     },
-    body: JSON.stringify(payload)
+    body: cuerpo
   })
 
-  const respuesta = await res.json()
-  if (!res.ok || !respuesta.success) {
-    console.error(`Error de publicación (${res.status}):`, respuesta)
+  const respuesta = await res.json().catch(() => null)
+  // La respuesta se lee por las rutas configuradas; sin ellas, el contrato clásico (`success`, `id`, `slug`).
+  const porRuta = (o, p) => String(p).split('.').reduce((a, k) => (a && typeof a === 'object' ? a[k] : undefined), o ?? {})
+  const { ok: rutaOk = '', id: rutaId = '', slug: rutaSlug = '' } = config.respuesta
+  const personalizado = !!(rutaOk || rutaId || rutaSlug)
+  const exito = res.ok && (rutaOk ? !!porRuta(respuesta, rutaOk) : personalizado ? respuesta?.success !== false : !!respuesta?.success)
+  if (!exito) {
+    console.error(`Error de publicación (${res.status}):`, respuesta ?? '(la API no devolvió JSON)')
     process.exit(1)
   }
+  const idPub = porRuta(respuesta, rutaId || 'id') ?? respuesta?.id
+  const slugPub = porRuta(respuesta, rutaSlug || 'slug') ?? respuesta?.slug
 
   // Generar vista previa HTML local
-  generarVistaPreviaHtml(payload, proyDir, respuesta, config)
+  generarVistaPreviaHtml(payload, proyDir, slugPub, config)
 
   const resultado = {
-    id: respuesta.id,
-    slug: respuesta.slug,
+    id: idPub,
+    slug: slugPub,
     status: payload.status,
+    estado: status,
     cover: coverUrl,
     categoryId: payload.categoryId,
-    url: `${config.apiUrl}/blog/${respuesta.slug}`,
+    url: `${config.apiUrl}/blog/${slugPub}`,
     adminUrl: `${config.apiUrl}/admin/articles`,
     vistaPreviaLocal: 'vista-previa.html',
     fecha: new Date().toISOString()

@@ -22,7 +22,8 @@ Lo que el agente deja en el proyecto:
   lleva `numero` y/o `titular`. Las referencias son las de ../video-base/MATERIAL.md (`mixkit:`, `archive:`,
   `commons:`, `nasa:` o una URL de video); una ruta es un archivo del proyecto (por ejemplo
   `fuentes/material/05a.jpg`). Se bajan una vez y su licencia queda en `FUENTES.md`.
-- `portada.png` (opcional en vertical: la pone de primer fotograma).
+- `portada.png` (en vertical va de primer fotograma, según PORTADA.md de video-base; si no está, hacer.py pone la
+  de respaldo: un cuadro del video con el gancho en Anton y #ffe600).
 
 `--revisa` valida todo en un segundo y sin red ni voz: la forma de `top.json`, que cada `palabra` exista en el
 guion y vaya en orden, y que cada `foto`/`clip` local exista o sea una referencia bien formada. El resto — voz,
@@ -386,11 +387,21 @@ def main() -> None:
            "-movflags", "+faststart", str(final))
     sin_sonido.unlink()
 
-    # 8. La portada de primer fotograma en vertical (PORTADA.md de video-base)
-    portada_img = next((PROYECTO / p for p in ["portada.png", "public/portada.png", "portada/portada.png",
-                                              "portada/portada.jpg"] if (PROYECTO / p).exists()), None)
-    if alto > ancho and portada_img:
-        subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
+    # 8. La portada de primer fotograma en vertical (PORTADA.md de video-base). Si el agente no dejó
+    # portada.png, se genera la de respaldo: un cuadro del video con el gancho (la primera línea en
+    # negrita de guion.md) encima, en la letra y el color del estilo — nunca sale sin portada.
+    if alto > ancho:
+        portada_img = next((PROYECTO / p for p in ["portada.png", "public/portada.png", "portada/portada.png",
+                                                  "portada/portada.jpg"] if (PROYECTO / p).exists()), None)
+        if not portada_img:
+            portada_img = PROYECTO / "portada.png"
+            titulo = next((l.strip().strip("*") for l in (PROYECTO / "guion.md").read_text(encoding="utf-8-sig").splitlines()
+                           if l.strip().startswith("**") and l.strip().strip("*").strip()), nombre)
+            subprocess.run(["node", str(BASE / "portada_sin_ia.mjs"), str(final), str(portada_img), "--titulo", titulo,
+                            "--fuente", str(BASE.parent / "assets" / "fonts" / "Anton-Regular.ttf"),
+                            "--color", "#ffe600"], cwd=PROYECTO, check=False)
+        if portada_img.exists():
+            subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
 
     # 9. La hoja de cuadros para mirarlo de un vistazo
     reloj.paso("hoja…")

@@ -42,7 +42,8 @@ Lo que el agente deja en el proyecto:
   `color` (#RRGGBB, para la píldora del CTA y el acento de los subtítulos), `fondo` (#RRGGBB oscuro de la
   tarjeta de marca, por defecto casi negro), `logo` (ruta a un png/jpg/webp del logo oficial, nunca uno
   redibujado por IA) y `sitio`. El `cierre` pisa `eslogan`/`cta` con su `titular`/`cta` propios.
-- `portada.png` (opcional en vertical: la pone de primer fotograma).
+- `portada.png` (en vertical va de primer fotograma, según PORTADA.md de video-base; si no está, hacer.py pone la
+  de respaldo: un cuadro del video con el titular del gancho en Anton y el color de la marca).
 
 `--revisa` valida todo en un segundo y sin red ni voz: la forma de `publicidad.json`, la anatomía (gancho
 primero, cierre último), el `sonido` y los `t` ordenados, que cada `palabra` exista en el guion y vaya en
@@ -534,11 +535,22 @@ def main() -> None:
            "-movflags", "+faststart", str(final))
     sin_sonido.unlink()
 
-    # 8. La portada de primer fotograma en vertical (PORTADA.md de video-base)
-    portada_img = next((PROYECTO / p for p in ["portada.png", "public/portada.png", "portada/portada.png",
-                                              "portada/portada.jpg"] if (PROYECTO / p).exists()), None)
-    if alto > ancho and portada_img:
-        subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
+    # 8. La portada de primer fotograma en vertical (PORTADA.md de video-base). Si el agente no dejó
+    # portada.png, se genera la de respaldo: un cuadro del video con el titular del gancho encima, en
+    # Anton y el color de la marca — nunca sale sin portada.
+    if alto > ancho:
+        portada_img = next((PROYECTO / p for p in ["portada.png", "public/portada.png", "portada/portada.png",
+                                                  "portada/portada.jpg"] if (PROYECTO / p).exists()), None)
+        if not portada_img:
+            portada_img = PROYECTO / "portada.png"
+            titulo = next((str(e.get("titular") or "").strip() for e in escenas
+                           if e.get("tipo") == "gancho" and str(e.get("titular") or "").strip()),
+                          str(marca.get("nombre") or "").strip() or nombre)
+            subprocess.run(["node", str(BASE / "portada_sin_ia.mjs"), str(final), str(portada_img), "--titulo", titulo,
+                            "--fuente", str(SKILL / "assets" / "fonts" / "Anton-Regular.ttf"),
+                            "--color", str(marca.get("color") or "#ffffff")], cwd=PROYECTO, check=False)
+        if portada_img.exists():
+            subprocess.run(["node", str(BASE / "portada.mjs"), str(final), str(portada_img)], check=False)
 
     # 9. La hoja de cuadros para mirarlo de un vistazo
     reloj.paso("hoja…")

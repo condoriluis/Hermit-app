@@ -9,6 +9,8 @@ import type { Ritmo } from './types.ts'
 export const RITMO_VERTICAL: Ritmo = { porDia: 5, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60 }
 /** Hasta que lo cambies en «Mis videos»: uno al día, a las 12:00. */
 export const RITMO_YOUTUBE: Ritmo = { porDia: 1, cadaDias: 1, inicio: '2026-10-01', desde: '12:00', cadaMin: 60 }
+/** Ritmo por defecto para posts de Facebook: 2 al día, a las 10:00 y 16:00. */
+export const RITMO_POSTS_FB: Ritmo = { porDia: 2, cadaDias: 1, inicio: '2026-10-01', desde: '10:00', cadaMin: 360 }
 
 const dos = (n: number) => String(n).padStart(2, '0')
 /** `'2026-10-27 12:00'`, en hora local. */

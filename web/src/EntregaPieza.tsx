@@ -48,6 +48,12 @@ const BOTONES_IMAGEN: Record<string, Boton> = {
   '.webp': { texto: 'Descargar imagen', descarga: true }
 }
 
+const CAMBIOS_PUBLICACION: Config['cambios'] = [
+  { texto: 'Reescribe el texto', pide: 'Reescribe el texto de la publicación: más gancho en la primera línea y un cierre con llamada a la acción, sin perder el tema.' },
+  { texto: 'Cambia la imagen', pide: 'Genera otra imagen para la publicación, con una composición o estilo distinto.' },
+  { texto: 'Cambia el tono', pide: 'Cambia el tono de la publicación (más cercano, más técnico o más directo), manteniendo el tema.' }
+]
+
 const BOTONES_ARTICULO: Record<string, Boton> = {}
 
 /** No pisa la actual: el servidor pasa el hilo a una carpeta nueva y se lo dice al agente (`otraVersion` en etapas.ts). */
@@ -71,6 +77,12 @@ const CONFIG: Record<string, Config> = {
     cambios: CAMBIOS_ARTICULO,
     cierre: 'Cuando acabes, vuelve a publicar el artículo.',
     titulo: () => 'Artículo listo'
+  },
+  publicacion: {
+    botones: BOTONES_IMAGEN,
+    cambios: CAMBIOS_PUBLICACION,
+    cierre: 'Cuando acabes, vuelve a programarla en Facebook con programar.mjs.',
+    titulo: () => 'Publicación lista'
   }
 }
 

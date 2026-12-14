@@ -7,7 +7,7 @@ import { Logo } from './Logos'
 import { claveDestino } from './Redes'
 import './Ritmos.css'
 
-const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram' }
+const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' }
 
 /**
  * En «Mis videos»: a qué ritmo salen los videos. Cada destino tiene el suyo: cada cuenta de TikTok el suyo (si no
@@ -41,22 +41,29 @@ function RitmosRedes({ onAlguna }: { onAlguna(si: boolean): void }) {
   useEffect(() => {
     if (destinos) onAlguna(destinos.length > 0)
   }, [destinos])
-  return (destinos ?? []).map((d) => (
-    <RitmoDe key={claveDestino(d)} base="/api/redes" d={claveDestino(d)} titulo={d.nombre ? `${NOMBRE[d.red]} ${d.nombre}` : NOMBRE[d.red]} logos={[d.red]} evento="hermit-redes" onConectada={() => {}} />
+  // La entrada `posts` de Facebook es su segundo calendario (los posts tienen su ritmo): el editor de abajo ya la cubre.
+  return (destinos ?? []).filter((d) => !d.posts).map((d) => (
+    <div key={claveDestino(d)} className="ritmo-grupo">
+      <RitmoDe base="/api/redes" d={claveDestino(d)} titulo={d.nombre ? `${NOMBRE[d.red]} ${d.nombre}` : NOMBRE[d.red]} logos={[d.red]} evento="hermit-redes" onConectada={() => {}} />
+      {/* Facebook mezcla videos y posts: cada tipo tiene su ritmo (los posts viven en la nube y no se reacomodan). */}
+      {d.red === 'facebook' && (
+        <RitmoDe base="/api/redes" d={claveDestino(d)} posts titulo={`${d.nombre ?? 'Facebook'} · posts`} logos={['facebook']} evento="hermit-redes" onConectada={() => {}} />
+      )}
+    </div>
   ))
 }
 
 const hoy = () => new Date().toLocaleDateString('sv')
 
 /** El ritmo de un destino (`d`, la llave de `claveDestino`; sin ella, el de toda la API): los campos, «Guardar» y, si lo programado va con otro ritmo, «Pasar al ritmo nuevo». */
-function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento: string; d?: string; onConectada(si: boolean): void }) {
+function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento: string; d?: string; posts?: boolean; onConectada(si: boolean): void }) {
   const [estado, setEstado] = useState<EstadoRitmo | null>(null)
   const [form, setForm] = useState<Ritmo | null>(null)
   const [error, setError] = useState('')
   const [hecho, setHecho] = useState('')
   const [guardando, setGuardando] = useState(false)
   const [confirmar, setConfirmar] = useState(false)
-  const d = props.d ? `?d=${encodeURIComponent(props.d)}` : ''
+  const d = `${props.d ? `?d=${encodeURIComponent(props.d)}` : ''}${props.posts ? `${props.d ? '&' : '?'}posts=1` : ''}`
   const recibir = (r: EstadoRitmo) => (setEstado(r), setForm(r.ritmo))
   useEffect(() => {
     api<EstadoRitmo>(`${props.base}/ritmo${d}`).then(
@@ -77,7 +84,7 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
   }
   function guardar() {
     setGuardando(true)
-    api<EstadoRitmo>(`${props.base}/ritmo`, { ...form, ...(props.d ? { d: props.d } : {}) })
+    api<EstadoRitmo>(`${props.base}/ritmo`, { ...form, ...(props.d ? { d: props.d } : {}), ...(props.posts ? { posts: true } : {}) })
       .then(recibir, (e) => setError(e.message))
       .finally(() => setGuardando(false))
   }
@@ -100,8 +107,8 @@ function RitmoDe(props: { base: string; titulo: string; logos: string[]; evento:
         <span className="muted">· ahora {resumenRitmo(estado.ritmo)}</span>
       </div>
       <div className="ritmo-campos">
-        <input type="number" min={1} max={24} aria-label="Videos" value={form.porDia} onChange={(e) => poner({ porDia: numero(e.target.value) })} />
-        {form.porDia === 1 ? 'video' : 'videos'} cada
+        <input type="number" min={1} max={24} aria-label="Por día" value={form.porDia} onChange={(e) => poner({ porDia: numero(e.target.value) })} />
+        {form.porDia === 1 ? (props.posts ? 'post' : 'video') : props.posts ? 'posts' : 'videos'} cada
         <input type="number" min={1} max={30} aria-label="Cada cuántos días" value={form.cadaDias} onChange={(e) => poner({ cadaDias: numero(e.target.value) })} />
         {form.cadaDias === 1 ? 'día' : 'días'}
         {form.cadaDias > 1 && (

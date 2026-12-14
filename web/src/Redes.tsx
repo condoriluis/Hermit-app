@@ -1,9 +1,11 @@
 import { type MouseEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { VENTA } from '../../shared/venta'
 import { type AvisoRedes as Aviso, type Borrador, type CalendarioRed as CalendarioRedTipo, type Card, type CuentaRed, type DestinoRed, type MarcasDeRedes, NAVEGADOR_REDES, type Publicacion, type Red, type RedesDelEstilo, type RedesEstilo, type RedId, type TandaRedes, type VideoHecho } from '../../shared/types'
 import { horasDelRitmo, resumenRitmo } from '../../shared/ritmo'
 import { api } from './api'
 import { encendido, notificar, sonar } from './avisos'
 import { Confirm } from './Confirm'
+import { GuiaFacebook } from './GuiaFacebook'
 import { Picker } from './Composer'
 import { Logo } from './Logos'
 import { abrirNavegador, PanelNavegador, useHiloRedes, useNavegadorAbierto } from './Navegador'
@@ -15,7 +17,7 @@ import './Redes.css'
  * videos», con su resumen); en la barra lateral, lo que falló; y una notificación cuando acaba lo que mandaste a programar.
  */
 
-const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram' }
+const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' }
 const DIA = 86400000
 const enFecha = (s: string) => new Date(s.replace(' ', 'T')).getTime()
 /** La llave de un destino (`'instagram'`, `'tiktok:c2'`): la que viaja en `borrador.destinos` y en `?d=` del ritmo. */
@@ -52,7 +54,7 @@ export function ConNavegadorRedes({ puede = true, children }: { puede?: boolean;
  * Opciones → Redes: con qué cuenta publica cada red, a qué ritmo, y lo que tiene programado. `onIniciando`: si inicias
  * sesión en el navegador de la app, que Opciones lo enseña.
  */
-export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?: string): void }) {
+export function RedesOpciones({ onIniciando, creador }: { onIniciando?(si: boolean, hilo?: string): void; creador?: boolean }) {
   const [redes, setRedes] = useState<Red[] | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [calendario, setCalendario] = useState<CalendarioRedTipo[]>([])
@@ -80,9 +82,16 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
   useEffect(() => {
     leerAviso()
     const oir = (e: Event) => setAviso((e as CustomEvent<Aviso>).detail)
+    // La foto de una cuenta llega en segundo plano: se pone en su fila sin esperar otra consulta.
+    const foto = (e: Event) => {
+      const f = (e as CustomEvent<{ red: RedId; cuenta: string; url: string }>).detail
+      setRedes((rs) => rs?.map((x) => (x.id === f.red && x.cuentas ? { ...x, cuentas: x.cuentas.map((c) => (c.id === f.cuenta ? { ...c, foto: f.url } : c)) } : x)) ?? null)
+    }
     addEventListener('hermit-redes', oir)
+    addEventListener('hermit-red-foto', foto)
     return () => {
       removeEventListener('hermit-redes', oir)
+      removeEventListener('hermit-red-foto', foto)
     }
   }, [])
 
@@ -94,7 +103,8 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
         api<Red[]>('/api/redes').then((r) => {
           setRedes(r)
           const cuenta = cuentaDe(r, conectando)
-          if (cuenta?.nombre && !cuenta.sinSesion && (donde !== 'app' || cuenta.nombre !== antes.current)) terminar()
+          // En Facebook el ingreso tarda lo que tarde la persona en Facebook: no se da por terminado antes de tiempo.
+          if (conectando.red !== 'facebook' && cuenta?.nombre && !cuenta.sinSesion && (donde !== 'app' || cuenta.nombre !== antes.current)) terminar()
         }, () => {}),
       3000
     )
@@ -123,13 +133,18 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
     setError('')
     setConectando({ red: red.id, cuenta })
     setDonde(null)
-    api<{ enLaApp: boolean; cuenta?: string }>(`/api/redes/${red.id}/conectar`, cuenta ? { cuenta } : {})
+    api<{ enLaApp: boolean; externo?: boolean; cuenta?: string }>(`/api/redes/${red.id}/conectar`, cuenta ? { cuenta } : {})
       .then((r) => {
         // La cuenta que quedó conectada (la «principal» si no había ninguna).
         const cid = r.cuenta ?? cuenta
         setConectando({ red: red.id, cuenta: cid })
-        setDonde(r.enLaApp ? 'app' : 'edge')
+        // `externo` (Facebook): el ingreso es en el navegador del sistema y la respuesta llega al terminar.
+        setDonde(r.enLaApp ? 'app' : r.externo ? null : 'edge')
         if (r.enLaApp) abrirNavegador(hiloDe(cid), true)
+        if (r.externo) {
+          api<Red[]>('/api/redes').then((rs) => (setRedes(rs), leerCalendario()), () => {})
+          setConectando(null)
+        }
       })
       .catch((e) => (setError(e.message), setConectando(null)))
   }
@@ -154,14 +169,19 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
             onConectar={(cuenta) => conectar(r, cuenta)}
             onPanel={verPanel}
             onAgregar={() =>
-              api<{ cuenta: { id: string; nombre: string | null } }>('/api/redes/cuentas', { red: r.id }).then(
-                (c) => {
-                  setRedes((rs) => rs?.map((x) => (x.id === r.id && x.cuentas ? { ...x, cuentas: [...x.cuentas, { ...c.cuenta, ritmo: undefined }] } : x)) ?? null)
-                  conectar({ ...r, cuentas: [...(r.cuentas ?? []), { ...c.cuenta }] }, c.cuenta.id)
-                },
-                (e) => setError(e.message)
-              )
+              // En Facebook no se «añade» una cuenta: se entra con Facebook y la nube trae las páginas.
+              r.id === 'facebook'
+                ? conectar(r)
+                : api<{ cuenta: { id: string; nombre: string | null } }>('/api/redes/cuentas', { red: r.id }).then(
+                    (c) => {
+                      setRedes((rs) => rs?.map((x) => (x.id === r.id && x.cuentas ? { ...x, cuentas: [...x.cuentas, { ...c.cuenta, ritmo: undefined }] } : x)) ?? null)
+                      conectar({ ...r, cuentas: [...(r.cuentas ?? []), { ...c.cuenta }] }, c.cuenta.id)
+                    },
+                    (e) => setError(e.message)
+                  )
             }
+            conectandoRed={conectando?.red === r.id && !conectando.cuenta}
+            onActualizar={() => api<Red[]>('/api/redes').then((rs) => (setRedes(rs), leerCalendario()), () => {})}
             onQuitar={(cuenta) =>
               api(`/api/redes/cuentas/${r.id}/${cuenta}`, {}).then(
                 () => api<Red[]>('/api/redes').then((rs) => (setRedes(rs), leerCalendario()), () => {}),
@@ -184,12 +204,13 @@ export function RedesOpciones({ onIniciando }: { onIniciando?(si: boolean, hilo?
             onNube={() => setRedes((rs) => rs?.map((x) => (x.id === r.id ? { ...x, sinNube: undefined } : x)) ?? null)}
             sinVideo={(aviso?.sinVideo ?? []).filter((p) => p.red === r.id)}
             onCambio={leerAviso}
-            calendario={calendario.find((c) => c.red === r.id && !c.cuenta)}
+            calendario={calendario.filter((c) => c.red === r.id && !c.cuenta)}
             ahora={ahora}
           />
         )
       )}
-      <FacebookVivo onIniciando={onIniciando} />
+      {/* Facebook para «Clips en vivo» es del creador, como la página Clips entera. */}
+      {(!VENTA || creador) && <FacebookVivo onIniciando={onIniciando} />}
       {error && <p className="bad small fila-extra">{error}</p>}
     </>
   )
@@ -203,11 +224,15 @@ function CuentasRed(props: {
   red: Red
   /** La cuenta que se está conectando ahora (su `id`), si hay una. */
   conectando: string | null
+  /** Se está entrando con la cuenta de la red (sin cuenta concreta): el ingreso de Facebook. */
+  conectandoRed?: boolean
   donde: 'abriendo' | 'app' | 'edge' | null
   onConectar(cuenta: string): void
   /** La página de la cuenta se abrió en el navegador de la app: que Opciones enseñe su panel. */
   onPanel(hilo: string): void
   onAgregar(): void
+  /** Vuelve a leer las redes (tras montar la nube o guardar la app de Meta). */
+  onActualizar(): void
   onQuitar(cuenta: string): void
   sinVideo: Publicacion[]
   onCambio(): void
@@ -215,36 +240,164 @@ function CuentasRed(props: {
   ahora: number
 }) {
   const { red } = props
-  return (
-    <div className="cuentas-red">
-      {(red.cuentas ?? []).map((c) => (
-        <RedFila
-          key={c.id}
-          red={red}
-          cuenta={c}
-          conectando={props.conectando === c.id ? (props.donde ?? 'abriendo') : null}
-          onConectar={() => props.onConectar(c.id)}
-          onPanel={props.onPanel}
-          onQuitar={() => props.onQuitar(c.id)}
-          sinVideo={props.sinVideo.filter((p) => (p.cuenta ?? null) === c.id)}
-          onCambio={props.onCambio}
-          calendario={props.calendario.find((x) => x.red === red.id && x.cuenta === c.id)}
-          ahora={props.ahora}
-        />
-      ))}
-      <div className="item red">
-        <div className="fila">
-          <Logo de={red.id} />
-          <div className="fila-nombre">
-            <strong>{red.nombre}</strong>
-            <span>{(red.cuentas ?? []).length ? 'Cada cuenta tiene su sesión, su cola y su ritmo.' : 'Conecta tu primera cuenta.'}</span>
-          </div>
-          <button className="primary" onClick={props.onAgregar}>
-            Añadir cuenta
-          </button>
+  const fb = red.id === 'facebook'
+  const [verNube, setVerNube] = useState(fb && !!red.sinNube)
+  const [abiertas, setAbiertas] = useState(true)
+  const [guiaFb, setGuiaFb] = useState(false)
+  const [descFb, setDescFb] = useState(false)
+  const [errorFb, setErrorFb] = useState('')
+  // La fila de la red va primero y sus cuentas (o las páginas de Facebook) cuelgan de ella, plegadas con un toque.
+  const principal = (
+    <div className="item red">
+      <div className="fila">
+        {red.foto ? <FotoCuenta src={red.foto} de={red.id} /> : <Logo de={red.id} />}
+        <div className="fila-nombre">
+          <strong>{fb ? 'Facebook' : red.nombre}</strong>
+          <span>
+            {fb
+              ? red.cuenta
+                ? `Conectada como ${red.cuenta}: cada página tiene su cola y su ritmo. «Reconectar» renueva el acceso y trae páginas nuevas.`
+                : 'Entra con tu Facebook: Hermit trae las páginas que administras para publicar en ellas.'
+              : (red.cuentas ?? []).length
+                ? `${(red.cuentas ?? []).length} ${(red.cuentas ?? []).length === 1 ? 'cuenta' : 'cuentas'} · cada una con su sesión, su cola y su ritmo.`
+                : 'Conecta tu primera cuenta.'}
+          </span>
         </div>
+        {props.conectandoRed ? (
+          <span className="estado moviendo">Abriendo Facebook…</span>
+        ) : (
+          <>
+            {fb && (
+              <>
+                <button className="ghost small" onClick={() => setGuiaFb(true)}>
+                  Guía
+                </button>
+                {red.cuenta && (
+                  <button className="ghost small" onClick={() => setDescFb(true)}>
+                    Desconectar
+                  </button>
+                )}
+              </>
+            )}
+            <button className="primary" disabled={fb && (!!red.sinApp || !!red.sinNube)} onClick={props.onAgregar}>
+              {fb ? (red.cuenta ? 'Reconectar' : 'Conectar') : 'Añadir cuenta'}
+            </button>
+          </>
+        )}
       </div>
     </div>
+  )
+  const paginas = (red.cuentas ?? []).map((c) => (
+    <RedFila
+      key={c.id}
+      red={red}
+      cuenta={c}
+      conectando={props.conectando === c.id ? (props.donde ?? 'abriendo') : null}
+      onConectar={() => props.onConectar(c.id)}
+      onPanel={props.onPanel}
+      onQuitar={() => props.onQuitar(c.id)}
+      sinVideo={props.sinVideo.filter((p) => (p.cuenta ?? null) === c.id)}
+      onCambio={props.onCambio}
+      calendario={props.calendario.filter((x) => x.red === red.id && x.cuenta === c.id)}
+      ahora={props.ahora}
+    />
+  ))
+  const n = (red.cuentas ?? []).length
+  const unidad = fb ? 'página' : 'cuenta'
+  return (
+    <div className="cuentas-red">
+      {principal}
+      {fb && red.sinApp && <AppMeta onLista={props.onActualizar} />}
+      {fb && !red.sinApp && red.sinNube && (verNube ? <MontarNube onLista={() => (setVerNube(false), props.onActualizar())} onCancelar={() => setVerNube(false)} /> : <button className="ghost small" onClick={() => setVerNube(true)}>Mostrar cómo montar la nube</button>)}
+      {n > 0 && (
+        <div className="item">
+          <button type="button" className="fila fila-boton" aria-expanded={abiertas} onClick={() => setAbiertas(!abiertas)}>
+            <span className="fila-nombre">
+              <span className="muted small">
+                {n} {unidad}
+                {n === 1 ? '' : 's'}
+              </span>
+            </span>
+            <span className={`resumen${abiertas ? ' on' : ''}`}>{abiertas ? 'Plegar' : `Ver ${unidad}s`}</span>
+          </button>
+        </div>
+      )}
+      {abiertas && n > 0 && <div className="red-hijas">{paginas}</div>}
+      {fb && <GuiaFacebook open={guiaFb} onClose={() => setGuiaFb(false)} />}
+      {descFb && (
+        <Confirm
+          title="¿Desconectar Facebook?"
+          action="Desconectar"
+          danger
+          onClose={() => setDescFb(false)}
+          onConfirm={async () => {
+            setDescFb(false)
+            try {
+              await api('/api/redes/facebook/desconectar', {})
+              setErrorFb('')
+              props.onActualizar()
+            } catch (e) {
+              setErrorFb(e instanceof Error ? e.message : String(e))
+            }
+          }}
+        >
+          <p>Se olvida la cuenta y todas sus páginas en la nube: los tokens se borran y lo que aún no salió se descarta. Para volver, hay que conectar de nuevo. La app de Meta (App ID y Secret) se queda guardada.</p>
+        </Confirm>
+      )}
+      {errorFb && <p className="bad small">{errorFb}</p>}
+    </div>
+  )
+}
+
+/**
+ * Paso de Facebook: la app de Meta propia (developers.facebook.com), con su App ID y App Secret. La app necesita el
+ * producto «Facebook Login» y la dirección de retorno de la nube del usuario (`<nube>/fb/oauth`) en «Configuración →
+ * URI de redireccionamiento de OAuth válidos» — Meta no acepta `localhost` con la app publicada. Los datos se guardan
+ * en las variables del usuario, como las demás llaves.
+ */
+function AppMeta(props: { onLista(): void }) {
+  const [id, setId] = useState('')
+  const [secreto, setSecreto] = useState('')
+  const [redirect, setRedirect] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    api<{ redirect?: string | null }>('/api/redes/facebook/app').then((r) => setRedirect(r.redirect ?? '')).catch(() => {})
+  }, [])
+  function guardar() {
+    setOcupado(true)
+    setError('')
+    api('/api/redes/facebook/app', { id, secreto })
+      .then(props.onLista)
+      .catch((e) => setError(e.message))
+      .finally(() => setOcupado(false))
+  }
+  return (
+    <form className="item red" onSubmit={(e) => (e.preventDefault(), id.trim() && secreto.trim() && guardar())}>
+      <p className="small">
+        <strong>Tu app de Meta.</strong> Publicas con tu propia app de Facebook: sin revisión de Meta. Se crea una vez en{' '}
+        <a href="https://developers.facebook.com/apps/creation/" target="_blank" rel="noreferrer">
+          developers.facebook.com
+        </a>
+        .
+      </p>
+      <ol className="guia small">
+        <li>Crea la app (tipo «Otro» → «Empresa») y añádele el producto «Facebook Login» → «Configuración».</li>
+        <li>
+          En «Configuración», en «URI de redireccionamiento de OAuth válidos» pega{' '}
+          {redirect ? <code>{redirect}</code> : <code>la dirección de tu nube + /fb/oauth</code>} y guarda.
+        </li>
+        <li>Copia el «App ID» y el «App Secret» (este último con «Mostrar») y pégalos aquí.</li>
+      </ol>
+      <div className="opcion-fila">
+        <input type="text" autoFocus placeholder="App ID" value={id} onChange={(e) => setId(e.target.value)} autoComplete="off" />
+        <input type="password" placeholder="App Secret" value={secreto} onChange={(e) => setSecreto(e.target.value)} autoComplete="off" />
+        <button className="primary" disabled={ocupado || !id.trim() || !secreto.trim()}>
+          {ocupado ? 'Guardando…' : 'Guardar'}
+        </button>
+      </div>
+      {error && <p className="bad small">{error}</p>}
+    </form>
   )
 }
 
@@ -305,8 +458,8 @@ function FacebookVivo({ onIniciando }: { onIniciando?(si: boolean, hilo?: string
       <div className="fila">
         <Logo de="facebook" />
         <div className="fila-nombre">
-          <strong>Facebook</strong>
-          <span>Para los lives de «Clips en vivo»: Meta pide sesión para leerlos. No publica nada.</span>
+          <strong>Facebook · Lives</strong>
+          <span>Para leer directos de Meta en «Clips en vivo»: pide sesión para verlos. No publica nada.</span>
         </div>
         {iniciando ? (
           <span className="estado moviendo">{donde === 'app' ? 'Inicia sesión en el navegador…' : 'Inicia sesión en la ventana de Edge…'}</span>
@@ -329,6 +482,8 @@ function FacebookVivo({ onIniciando }: { onIniciando?(si: boolean, hilo?: string
 const PERFIL: Record<RedId, (usuario: string) => string> = {
   tiktok: (u) => `https://www.tiktok.com/@${u}`,
   instagram: (u) => `https://www.instagram.com/${u}/`,
+  // En Facebook el «usuario» de una página es su id numérico.
+  facebook: (u) => `https://www.facebook.com/profile.php?id=${u}`
 }
 
 /**
@@ -337,6 +492,28 @@ const PERFIL: Record<RedId, (usuario: string) => string> = {
  * Hermit prueba antes de guardarlo y renueva solo. Como las llaves, vive en las variables de tu usuario de Windows. Debajo,
  * lo que falló en ella y ya no está en el disco (`sinVideo`): sigue en la nube, y se reintenta o se quita desde aquí.
  */
+/** La foto de perfil de una cuenta (TikTok la guarda en su sesión; la de Facebook la resuelve la nube al momento): si falla, el logo de la red. Las cuentas son circulares, como en TikTok, Instagram y YouTube; las páginas de Facebook, de esquinas suaves. */
+export function FotoCuenta({ src, de }: { src: string; de: string }) {
+  const [falla, setFalla] = useState(false)
+  const [lista, setLista] = useState(false)
+  const ref = useRef<HTMLImageElement>(null)
+  // Si el navegador ya la tenía en caché, `onLoad` no vuelve a disparar: se revisa al montar.
+  useEffect(() => {
+    const i = ref.current
+    if (i?.complete && i.naturalWidth > 0) setLista(true)
+  }, [src])
+  if (falla) return <Logo de={de} />
+  return (
+    <span className={`logo-foto-caja${de === 'facebook' ? '' : ' circulo'}`}>
+      <Logo de={de} />
+      <img ref={ref} className={`logo-foto${lista ? ' lista' : ''}`} src={src} alt="" onLoad={() => setLista(true)} onError={() => setFalla(true)} />
+    </span>
+  )
+}
+function FotoDePagina({ id }: { id: string }) {
+  return <FotoCuenta src={`/api/redes/facebook/foto/${id}`} de="facebook" />
+}
+
 function RedFila(props: {
   red: Red
   /** La cuenta de una red que admite varias; sin ella, la de una sola (`red.cuenta`). */
@@ -350,7 +527,7 @@ function RedFila(props: {
   onQuitar?(): void
   sinVideo: Publicacion[]
   onCambio(): void
-  calendario?: CalendarioRedTipo
+  calendario?: CalendarioRedTipo[]
   ahora: number
 }) {
   const { red } = props
@@ -386,16 +563,20 @@ function RedFila(props: {
   const opciones = [
     ...(sesion ? [{ value: 'perfil', label: 'Ver perfil ↗' }] : []),
     ...(red.pagina ? [{ value: 'abrir', label: `Abrir ${red.pagina}` }] : []),
-    { value: 'cambiar', label: sesion ? 'Cambiar de cuenta' : 'Conectar' },
+    // En Facebook se reconecta la cuenta entera (desde la fila de abajo), no cada página.
+    ...(red.id === 'facebook' ? [] : [{ value: 'cambiar', label: sesion ? 'Cambiar de cuenta' : 'Conectar' }]),
     ...(props.onQuitar ? [{ value: 'quitarCuenta', label: 'Quitar cuenta' }] : red.token ? [{ value: 'quitar', label: 'Quitar' }] : []),
   ]
   function elegir(que: string) {
-    if (que === 'perfil' && sesion) window.open(PERFIL[red.id](sesion.replace(/^@/, '')), '_blank', 'noreferrer')
+    // En Facebook el perfil de una página va por su id, no por su nombre.
+    if (que === 'perfil' && sesion) window.open(PERFIL[red.id](red.id === 'facebook' && props.cuenta ? props.cuenta.id : sesion.replace(/^@/, '')), '_blank', 'noreferrer')
     // La página de gestión (TikTok Studio) abre en el navegador de ESA cuenta: en la app, su panel a la derecha; en
-    // Edge, su ventana. Así se corrige a mano lo programado sin cambiar de sesión.
+    // Edge, su ventana. Así se corrige a mano lo programado sin cambiar de sesión. `externo` (Facebook) va al navegador
+    // del sistema, que es donde está la sesión.
     if (que === 'abrir')
-      api<{ enLaApp: boolean; cuenta?: string }>(`/api/redes/${red.id}/abrir`, props.cuenta ? { cuenta: props.cuenta.id } : {}).then(
+      api<{ enLaApp: boolean; externo?: boolean; url?: string; cuenta?: string }>(`/api/redes/${red.id}/abrir`, props.cuenta ? { cuenta: props.cuenta.id } : {}).then(
         (r) => {
+          if (r.externo && r.url) window.open(r.url, '_blank', 'noreferrer')
           if (r.enLaApp) {
             const cid = r.cuenta ?? props.cuenta?.id
             const hilo = cid && cid !== 'principal' ? `redes:${cid}` : NAVEGADOR_REDES
@@ -413,7 +594,7 @@ function RedFila(props: {
   return (
     <div className="item red">
       <div className="fila">
-        <Logo de={red.id} />
+        {props.cuenta?.foto ? <FotoCuenta src={props.cuenta.foto} de={red.id} /> : red.id === 'facebook' && props.cuenta ? <FotoDePagina id={props.cuenta.id} /> : <Logo de={red.id} />}
         <div className="fila-nombre">
           <strong>{props.cuenta ? (sesion ?? `${red.nombre} (sin entrar)`) : red.nombre}</strong>
           <span title={`Salen a las ${horasDelRitmo(ritmo).join(', ')}. Se cambia en «Mis videos» → Ritmo de publicación.`}>{resumenRitmo(ritmo)}</span>
@@ -424,9 +605,17 @@ function RedFila(props: {
           <Picker className="acciones" label={<span className="estado">{sesion}</span>} value="" disabled={ocupado} groups={[{ label: 'Cuenta', options: opciones }]} onChange={elegir} />
         ) : (
           !pegando && (
-            <button className="primary" onClick={conectar}>
-              {sesion ? 'Conectar otra vez' : 'Conectar'}
-            </button>
+            <>
+              <button className="primary" onClick={conectar}>
+                {sesion ? 'Conectar otra vez' : 'Conectar'}
+              </button>
+              {/* Una cuenta sin sesión no tiene menú donde quitarla: el botón va al lado de «Conectar». */}
+              {props.onQuitar && (
+                <button className="ghost" onClick={() => setQuitar(true)}>
+                  Quitar
+                </button>
+              )}
+            </>
           )
         )}
       </div>
@@ -438,9 +627,11 @@ function RedFila(props: {
             : `Lo más rápido: «Usar código QR» con la app de ${red.nombre} en tu teléfono. Si entras con Google, se abre Edge para ese paso.`}
         </p>
       )}
-      {props.calendario && sesion && !sinSesion && (
+      {!!props.calendario?.length && sesion && !sinSesion && (
         <div className="fila-extra">
-          <CalendarioRed c={props.calendario} ahora={props.ahora} />
+          {props.calendario.map((c) => (
+            <CalendarioRed key={c.posts ? 'posts' : 'videos'} c={c} ahora={props.ahora} />
+          ))}
         </div>
       )}
       {sinSesion && !props.conectando && (
@@ -775,12 +966,14 @@ function useAhora() {
  * relleno si ya salió, con borde verde si espera su hora y menta si está libre. Dice cuántos salieron hoy, hasta cuándo
  * hay videos y dónde cae el siguiente que programes (el primer hueco libre). Cada minuto mira otra vez qué salió.
  */
-export function CalendarioRedes({ marcas }: { marcas?: MarcasDeRedes }) {
+export function CalendarioRedes({ marcas, posts = false }: { marcas?: MarcasDeRedes; posts?: boolean }) {
   const ahora = useAhora()
-  if (!marcas?.calendario?.length) return null
+  // Los videos en «Mis videos»; los posts de Facebook en «Mis publicaciones». Cada calendario dice su ritmo.
+  const calendarios = marcas?.calendario?.filter((c) => !!c.posts === posts)
+  if (!calendarios?.length) return null
   return (
     <div className="calendario-redes">
-      {marcas.calendario.map((c) => (
+      {calendarios.map((c) => (
         <CalendarioRed key={claveDestino(c)} c={c} ahora={ahora} logo />
       ))}
     </div>
@@ -804,7 +997,7 @@ function CalendarioRed({ c, ahora, logo }: { c: CalendarioRedTipo; ahora: number
             const horas = videos.map((v, i) => `
 ${v.cuando.slice(11)} · ${ya[i] ? 'salió' : 'programado'}`).join('')
             return (
-              <span key={dia} className={`calendario-dia${videos.length >= c.porDia ? ' lleno' : ''}`} title={`${diaCorto(dia)}: ${videos.length} de ${c.porDia}${horas}`}>
+              <span key={dia} className={`calendario-dia${videos.length >= c.porDia ? ' lleno' : ''}`} title={`${diaCorto(dia)}: ${videos.length} de ${c.porDia} ${c.posts ? 'posts' : 'videos'}${horas}`}>
                 <span>{dia === hoy ? 'hoy' : `${DIAS[new Date(`${dia}T12:00`).getDay()]} ${Number(dia.slice(8))}`}</span>
                 <span className="puntos">
                   {Array.from({ length: Math.max(c.porDia, videos.length) }, (_, i) => (
@@ -822,6 +1015,7 @@ ${v.cuando.slice(11)} · ${ya[i] ? 'salió' : 'programado'}`).join('')
             <strong>
               {NOMBRE[c.red]}
               {c.nombre ? ` ${c.nombre}` : ''}
+              {c.posts ? ' · posts' : ''}
             </strong>:{' '}
           </>
         )}
@@ -831,14 +1025,14 @@ ${v.cuando.slice(11)} · ${ya[i] ? 'salió' : 'programado'}`).join('')
           </span>
         )}{' '}
         {!ultimo ? (
-          <>nada programado. El siguiente sale el {corta(c.siguiente)}.</>
+          <>nada programado. El siguiente {c.posts ? 'post' : 'video'} sale el {corta(c.siguiente)}.</>
         ) : sinHuecos ? (
           <>
-            {c.porDia} al día hasta el <strong>{diaCorto(ultimo)}</strong>. El siguiente sale el {corta(c.siguiente)}.
+            {c.porDia} {c.posts ? 'posts' : 'videos'} al día hasta el <strong>{diaCorto(ultimo)}</strong>. El siguiente sale el {corta(c.siguiente)}.
           </>
         ) : (
           <>
-            primer hueco el <strong className="hueco">{corta(c.siguiente)}</strong>, ahí va el siguiente. Hay videos hasta el {diaCorto(ultimo)}.
+            primer hueco el <strong className="hueco">{corta(c.siguiente)}</strong>, ahí va el siguiente. Hay {c.posts ? 'posts' : 'videos'} hasta el {diaCorto(ultimo)}.
           </>
         )}
       </span>

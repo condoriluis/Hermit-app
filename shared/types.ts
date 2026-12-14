@@ -1,7 +1,7 @@
 /** Lo que comparten el servidor y la interfaz. */
 
 /** Lo que produce una card. Sin `produce` no produce nada: es una herramienta («Nuevo estilo»). */
-export type Produce = 'video' | 'articulo' | 'imagen' | 'presentacion'
+export type Produce = 'video' | 'articulo' | 'imagen' | 'presentacion' | 'publicacion'
 
 /** Si esta card produce videos: su galería, sus redes y su formato son cosa de los videos, no de tener etapas. */
 export const esDeVideo = (card?: Card) => card?.produce === 'video'
@@ -133,6 +133,8 @@ export interface ArticuloHecho {
   sessionId?: string
   cardId: string
   portada?: string
+  /** Si ya se envió al blog (`publicado.json`): su estado (DRAFT/PUBLISHED) y su URL pública si la hay. */
+  publicado?: { estado?: string; url?: string }
 }
 
 /**
@@ -175,7 +177,29 @@ export interface PresentacionHecha {
  * Una pieza terminada: lo que enseña la galería, sea del tipo que sea. El `tipo` sale del `produce` de su card y es lo
  * que elige cómo se dibuja su tarjeta.
  */
-export type Pieza = ({ tipo: 'video' } & VideoHecho) | ({ tipo: 'articulo' } & ArticuloHecho) | ({ tipo: 'imagen' } & ImagenHecha) | ({ tipo: 'presentacion' } & PresentacionHecha)
+/**
+ * Una publicación de Facebook terminada de una card que las programa (texto, foto o enlace, sin video). `archivo` es lo
+ * que abre su hilo en el monitor (el texto de la publicación); `portada`, su imagen; `ref`, el nombre que le dio la
+ * nube al programarla, para seguir su estado real en «Mis publicaciones».
+ */
+export interface PublicacionHecha {
+  titulo: string
+  texto: string
+  archivo: string
+  ruta: string
+  t: number
+  sessionId?: string
+  cardId: string
+  portada?: string
+  /** El `ref` de la cola de la nube (`fb/posts/`): con él se sabe si ya salió, falló o sigue esperando. */
+  ref?: string
+  /** La página de Facebook a la que va (su id), por si hace falta mostrarla. */
+  pagina?: string
+  /** Cuándo sale (`Date.now()`), si ya se programó. */
+  cuando?: number
+}
+
+export type Pieza = ({ tipo: 'video' } & VideoHecho) | ({ tipo: 'articulo' } & ArticuloHecho) | ({ tipo: 'imagen' } & ImagenHecha) | ({ tipo: 'presentacion' } & PresentacionHecha) | ({ tipo: 'publicacion' } & PublicacionHecha)
 
 /** El tipo de una pieza: lo que elige su tarjeta y la galería donde sale. */
 export type TipoPieza = Pieza['tipo']
@@ -497,12 +521,20 @@ export interface ArticulosConfig {
   authHeader?: string
   /** Headers extra que la API pida además del de la llave, como objeto JSON: `{"X-Cuenta":"123"}`. */
   headers?: Record<string, string>
-  /** La ruta donde la API recibe el artículo (POST con JSON). Por defecto `/api/articles`. */
+  /** La ruta donde la API recibe el artículo. Por defecto `/api/articles`. */
   endpoint?: string
+  /** El verbo HTTP del envío: POST (por defecto), PUT o PATCH. */
+  method?: 'POST' | 'PUT' | 'PATCH'
+  /** La plantilla JSON del cuerpo con marcadores `{{campo}}`; vacía = el formato clásico. */
+  plantilla?: string
+  /** Dónde leer la respuesta de la API, rutas con puntos (`data.id`); vacías = `success`, `id`, `slug`. */
+  respuesta?: { ok?: string; id?: string; slug?: string }
+  /** Los valores que la API espera para borrador y publicado (marcador `{{estado}}`). */
+  estados?: { borrador?: string; publicado?: string }
   /** Cloudinary, para subir la portada; sin ella el artículo sale sin imagen alojada. */
   cloudinary?: { cloudName?: string; apiKey?: string; apiSecret?: string; folder?: string }
-  /** La categoría que llevan los artículos por defecto (`categoryId` del `articulo.json`). */
-  categoryId?: number
+  /** La categoría que llevan los artículos por defecto: número o slug, según la API. */
+  categoryId?: number | string
   /** `DRAFT` (borrador) o `PUBLISHED` (en vivo), si el usuario no dice otra cosa. */
   status?: 'DRAFT' | 'PUBLISHED'
 }
@@ -517,7 +549,7 @@ export interface Enlace {
 }
 
 /** Las redes donde Hermit programa los videos verticales terminados (`server/redes/`). Cada una es un módulo. */
-export type RedId = 'tiktok' | 'instagram'
+export type RedId = 'tiktok' | 'instagram' | 'facebook'
 
 /**
  * Una cuenta de una red que admite varias (hoy, TikTok: cada una con su sesión de navegador, su cola y su ritmo).
@@ -528,6 +560,10 @@ export interface Cuenta {
   id: string
   nombre: string | null
   ritmo?: Ritmo
+  /** El ritmo de sus posts de texto (solo Facebook, que mezcla videos y posts): si falta, vale el de los videos. */
+  ritmoPosts?: Ritmo
+  /** Su foto de perfil, si la red la da (TikTok la trae de su passport). Es una URL que caduca: el sondeo la renueva. */
+  foto?: string
 }
 
 /**
@@ -555,6 +591,8 @@ export interface Ritmo {
 /** `GET /api/redes/ritmo` y `GET /api/youtube/ritmo`: el ritmo, y qué cambiaría «Pasar al ritmo nuevo». */
 export interface EstadoRitmo {
   ritmo: Ritmo
+  /** Con `?posts=1` (solo páginas de Facebook): este ritmo es el de los posts, no el de los videos. */
+  posts?: boolean
   /** Hay una cuenta conectada: sin ella no hay nada que programar, y no se enseña. */
   conectada: boolean
   /** Las publicaciones que aún no salen y cambiarían de hora. */
@@ -572,6 +610,8 @@ export interface Red {
   nombre: string
   /** Con quién está la sesión de una red de una sola cuenta (Instagram). En las de varias, `cuentas`. */
   cuenta: string | null
+  /** La foto de perfil de esa cuenta, si la red la da (Instagram). */
+  foto?: string
   /** Las cuentas de una red que admite varias (TikTok), cada una con su sesión, su cola y su ritmo. */
   cuentas?: CuentaRed[]
   ritmo: Ritmo
@@ -582,8 +622,10 @@ export interface Red {
   enEdge?: boolean
   /** La página de la red para gestionar lo programado a mano (TikTok Studio), con su nombre para el botón. */
   pagina?: string
-  /** Va por la nube (Instagram) y aún no hay una: primero se monta en tu cuenta de Cloudflare. */
+  /** Va por la nube (Instagram, Facebook) y aún no hay una: primero se monta en tu cuenta de Cloudflare. */
   sinNube?: boolean
+  /** Falta la app de Meta para conectarla (Facebook): sus credenciales se ponen en la propia fila. */
+  sinApp?: boolean
   /** Cuándo caduca su token (`Date.now()`), si la red lo dijo; y por qué falló la última renovación, si falló. */
   caduca?: number
   renovacion?: string
@@ -661,6 +703,25 @@ export interface MarcasDeRedes {
 }
 
 /**
+ * Un post de Facebook escrito por el agente (la card «Publicación para Facebook») y aún no programado: espera en
+ * «Mis publicaciones» como borrador, como un video espera en «Mis videos». `hilo` es la carpeta del hilo que lo
+ * escribió: el agente lo actualiza al iterar (mismo `hilo` = mismo borrador).
+ */
+export interface BorradorFB {
+  id: string
+  hilo?: string
+  titulo: string
+  texto: string
+  link?: string
+  /** El `ref` de la imagen en la nube (`fb/fotos/`), si la hay. */
+  foto?: string
+  /** Cuándo se escribió (ms), para ordenar del más nuevo al más viejo. */
+  creado: number
+  /** Cuándo se eliminó a la papelera (ms), si está ahí. */
+  eliminado?: number
+}
+
+/**
  * El calendario de una red, de hoy al último día con algo: los videos de cada día (`dia`, `'2026-10-12'`), cada uno con
  * su hora y cómo va, de los `porDia` del ritmo, y el primer hueco libre (`siguiente`, `'2026-10-16 16:00'`), donde va el
  * siguiente que programes.
@@ -671,6 +732,8 @@ export interface CalendarioRed {
   cuenta?: string
   /** Cómo se llama esa cuenta (`'@usuario'`), para distinguirla en la interfaz. */
   nombre?: string
+  /** Facebook mezcla videos y posts, cada uno con su ritmo: esta entrada es la de los posts, no la de los videos. */
+  posts?: boolean
   porDia: number
   dias: { dia: string; videos: { cuando: string; estado: Publicacion['estado'] }[] }[]
   siguiente: string
@@ -1437,8 +1500,8 @@ export type ServerPush =
   | { type: 'avance'; sessionId: string; avance: AvanceCorto }
   /** Ideas: con `trabajo`, un paso de la investigación; sin él, cambió un archivo de la carpeta del canal. */
   | { type: 'ideas'; canalId: string; trabajo?: TrabajoYT }
-  /** Redes: cambió algo de lo programado (va cada vez que se guarda), con lo que pide atención; con `acabo`, al terminar lo que mandaste. */
-  | { type: 'redes'; aviso: AvisoRedes; acabo?: TandaRedes }
+  /** Redes: cambió algo de lo programado (va cada vez que se guarda), con lo que pide atención; con `acabo`, al terminar lo que mandaste; con `foto`, cuando llega la foto de una cuenta; con `borrador`, el paso en que va cada página al escribir su post de Facebook. */
+  | { type: 'redes'; aviso: AvisoRedes; acabo?: TandaRedes; foto?: { red: RedId; cuenta: string; url: string }; borrador?: { pasos: Record<string, string> } }
   /** Comunidad: se publicó algo desde esta computadora fuera de la sección (desde un hilo, o el agente). */
   | { type: 'comunidad' }
   /** Clips en vivo: cambió el estado del live (se conectó, falló, terminó, cerró) o un clip. */

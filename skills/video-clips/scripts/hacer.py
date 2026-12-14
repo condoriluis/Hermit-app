@@ -48,7 +48,7 @@ SKILL = Path(__file__).resolve().parent.parent
 BASE = SKILL.parent / "video-base" / "scripts"
 sys.path.insert(0, str(BASE))
 from hermit import duracion, encoder_video  # noqa: E402
-from momentos import Reloj, errores_mojibake, hoja, roto, titulo_portada  # noqa: E402
+from momentos import Reloj, errores_mojibake, hoja, palabras_de, roto, titulo_portada  # noqa: E402
 import encuadre  # noqa: E402 — la trayectoria del reencuadre «persona» (carpeta ../../video-base/scripts)
 
 # `--en <carpeta>` es la ruta completa de la línea `Carpeta:` de Hermit: el proyecto no depende del directorio donde se
@@ -138,8 +138,12 @@ def leer_cortes() -> tuple[dict, list[str]]:
         if subtitulos not in SUBTITULOS:
             errores.append(f"{que}: `subtitulos` «{subtitulos}» no existe: va {', '.join(sorted(SUBTITULOS))}")
         portada_titulo = c.get("portada_titulo")
-        if portada_titulo is not None and (not isinstance(portada_titulo, str) or len(portada_titulo) > 60):
-            errores.append(f"{que}: `portada_titulo` es un texto de hasta 60 caracteres (2 a 5 palabras) o se quita")
+        if portada_titulo is not None:
+            limpio = titulo_portada(portada_titulo) if isinstance(portada_titulo, str) else ""
+            n = len(palabras_de(limpio))
+            if not limpio or len(portada_titulo) > 60 or not 2 <= n <= 5:
+                errores.append(f"{que}: `portada_titulo` («{limpio}») lleva de 2 a 5 palabras y hasta 60 "
+                               "caracteres, escrita como un gancho, no como un resumen — o se quita")
         acento = c.get("acento")
         if acento is not None and not (str(acento).strip().lower() in ACENTOS
                                      or re.fullmatch(r"#[0-9a-fA-F]{6}", str(acento).strip())):

@@ -40,6 +40,15 @@ interface Conexion {
 const conexiones = new Map<string, Conexion>()
 /** Si el contexto es de la app (una sola página) o de Edge (una pestaña por trabajo). */
 const enAppDe = new WeakMap<BrowserContext, boolean>()
+/** Trabajos de fondo sobre el contexto de una cuenta (la foto de su perfil): mientras haya, su navegador no se suelta. */
+const ocupados = new WeakMap<BrowserContext, number>()
+/** Marca el contexto como ocupado por un trabajo de fondo; se libera con `liberarContexto` al acabar. */
+export const ocuparContexto = (ctx: BrowserContext) => void ocupados.set(ctx, (ocupados.get(ctx) ?? 0) + 1)
+export const liberarContexto = (ctx: BrowserContext) => {
+  const n = (ocupados.get(ctx) ?? 1) - 1
+  if (n > 0) ocupados.set(ctx, n)
+  else ocupados.delete(ctx)
+}
 
 /** La cuenta de una `Publicacion.cuenta`/`Cuenta.id` a la llave de sesión: `undefined` y `'principal'`, la de siempre. */
 const claveDe = (cuenta?: string) => (cuenta && cuenta !== 'principal' ? cuenta : '')
@@ -223,7 +232,10 @@ export async function soltar(cuenta?: string) {
  * conectado ni mirándolas, sus páginas se cierran solas. La llave es la de `conexiones` (`''` la principal).
  */
 export async function desconectarMarcadas(suelta: (cuenta: string) => boolean) {
-  for (const [k, c] of [...conexiones]) if (c.enApp && suelta(k)) await desconectar(k || undefined)
+  for (const [k, c] of [...conexiones]) {
+    const ctx = c.enApp ? c.browser.contexts()[0] : undefined
+    if (c.enApp && suelta(k) && !(ctx && ocupados.get(ctx))) await desconectar(k || undefined)
+  }
 }
 
 /**

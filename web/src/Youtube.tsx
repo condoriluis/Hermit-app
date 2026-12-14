@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import type { ConexionYoutube } from '../../shared/youtube'
 import { api } from './api'
 import { Logo } from './Logos'
+import { FotoCuenta } from './Redes'
 import { RevisionYoutube } from './YoutubeProgramar'
 import './Youtube.css'
 
@@ -19,6 +20,11 @@ export function YoutubeOpciones() {
     const mirar = () => api<ConexionYoutube>('/api/youtube').then((c) => { if (vivo) setConexion(c) }, (e) => { if (vivo) setError(e.message) })
     mirar()
     return () => { vivo = false }
+  }, [])
+  // La foto del canal puede llegar después de conectar: se mira despacio siempre, no solo mientras se conecta.
+  useEffect(() => {
+    const t = setInterval(() => api<ConexionYoutube>('/api/youtube').then((c) => setConexion(c), () => {}), 30000)
+    return () => clearInterval(t)
   }, [])
   useEffect(() => {
     if (!conexion?.conectando) return
@@ -62,7 +68,7 @@ export function YoutubeOpciones() {
   return (
     <div className="item">
       <div className="fila">
-        <Logo de="youtube" nombre="YouTube" />
+        {conexion?.cuenta?.foto ? <FotoCuenta src={conexion.cuenta.foto} de="youtube" /> : <Logo de="youtube" nombre="YouTube" />}
         <div className="fila-nombre">
           <strong>YouTube</strong>
           <span>Revisar y programar videos largos en tu canal</span>

@@ -17,7 +17,7 @@ export type View =
   | { kind: 'comunidad' } // comunidad
 
 /** La ruta de cada galería en el hash. Su `tipo` es el `produce` de las cards que la llenan. */
-export const RUTA_GALERIA: Record<TipoPieza, string> = { video: 'mis-videos', imagen: 'mis-imagenes', articulo: 'mis-articulos', presentacion: 'mis-presentaciones' }
+export const RUTA_GALERIA: Record<TipoPieza, string> = { video: 'mis-videos', imagen: 'mis-imagenes', articulo: 'mis-articulos', presentacion: 'mis-presentaciones', publicacion: 'mis-publicaciones' }
 
 /** Una opción del selector de formato: lo que se guarda, cómo se nombra y su icono (clase de `.formato-ico`). */
 export type FormatoOpcion = { valor: string; nombre: string; detalle: string; ico: string }
@@ -55,6 +55,7 @@ export function readHash(): View {
   if (kind === 'mis-imagenes') return { kind: 'galeria', tipo: 'imagen' }
   if (kind === 'mis-articulos') return { kind: 'galeria', tipo: 'articulo' }
   if (kind === 'mis-presentaciones') return { kind: 'galeria', tipo: 'presentacion' }
+  if (kind === 'mis-publicaciones') return { kind: 'galeria', tipo: 'publicacion' }
   if (kind === 'imagenes') return { kind: 'imagenes', imagenId: id === 'editar' ? apartado : undefined }
   if (kind === 'modelos-3d') return { kind: 'modelos3d' } // modelos 3D
   if (kind === 'musica') return { kind: 'opciones', seccion: 'musica' } // la biblioteca vive en Opciones

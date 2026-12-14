@@ -154,7 +154,9 @@ quedan como los marcó el plan. No hay que pedirlo: pasa solo en cada `hacer.py`
 5. **Portada.** Como en [`PORTADA.md`](../video-base/PORTADA.md): con cuenta de ChatGPT, la portada generada con IA;
    sin ella, `node <base>/scripts/portada_sin_ia.mjs out/final.mp4 portada.png --titulo "<título>" --fuente
    <base>/assets/fonts/ArchivoBlack-Regular.ttf --color "#8ef0c8"` (y `--horizontal` en horizontal). Mírala en chico
-   y luego `node <base>/scripts/portada.mjs out/final.mp4 portada.png` solo en vertical.
+   y luego `node <base>/scripts/portada.mjs out/final.mp4 portada.png` solo en vertical. Si no la haces, `hacer.py`
+   ya estampó la de respaldo (el cuadro del video con el título del primer momento): revisa `portada.png` y, si la
+   de IA sale mejor, la reemplaza y se vuelve a estampar.
 6. **Entrega.** La ruta de `out/final.mp4`, cuánto dura, qué material usaste (cuántas fotos y tramos de cada video)
    y que el audio se comprobó por cifras (el monitor en vivo ya lo dejó oír, pero no lo escuchaste entero). Si el
    usuario quiere otro orden o quitar algo, es editar `plan.json` y relanzar `hacer.py`.

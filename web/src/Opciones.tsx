@@ -106,7 +106,7 @@ function Ajustes({ creador, onDone, iniciando, hiloIniciando, onIniciando, secci
                     </a>
                   </div>
                   <div className="panel">
-                    <RedesOpciones onIniciando={onIniciando} />
+                    <RedesOpciones onIniciando={onIniciando} creador={creador} />
                     <YoutubeOpciones />
                   </div>
                   <p className="grupo-nota">Los verticales salen en TikTok e Instagram; los largos, en YouTube. Hermit tiene que estar abierto mientras sube a TikTok y a YouTube; Instagram publica aunque la computadora esté apagada.</p>

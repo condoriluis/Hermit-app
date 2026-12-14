@@ -40,7 +40,7 @@ SKILL = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SKILL.parent / "video-base" / "scripts"))
 sys.path.insert(0, str(SKILL / "scripts"))
 import memes  # noqa: E402
-from momentos import anclar, busca, errores_mojibake, guardar, leer, normal, palabras_de, parar, roto  # noqa: E402
+from momentos import anclar, busca, errores_mojibake, guardar, leer, normal, palabras_de, parar, roto, titulo_portada  # noqa: E402
 
 RAIZ = Path.cwd()
 PUBLICO = RAIZ / "public"
@@ -541,6 +541,11 @@ def planear(m: dict, g: Guion, mc: dict) -> tuple[list[dict], list[str], list[st
                        f"{PRUEBA:.0%}; un titular es para el remate, no para un dato que tiene fuente")
     if base_de(propios[0]["mo"]) == "titular":
         avisos.append("el episodio abre con un titular: abre con la prueba o el clip de la noticia, y el titular después")
+    titulo = titulo_portada(m.get("portada_titulo") or "")
+    n = len(palabras_de(titulo))
+    if titulo and not 2 <= n <= 5:
+        errores.append(f"portada_titulo («{titulo}») tiene {n} palabras: la portada lleva de 2 a 5, la promesa del "
+                       "gancho, no el tema del episodio")
     return plan, errores, avisos
 
 

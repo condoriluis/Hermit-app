@@ -4,6 +4,8 @@ import type { Ritmo } from './types.ts'
 export interface CuentaYoutube {
   id: string
   nombre: string
+  /** La foto del canal (YouTube Data API); su URL de Google no caduca. */
+  foto?: string
 }
 
 export interface ConexionYoutube {

@@ -3,7 +3,7 @@ import { closeSync, createReadStream, existsSync, fstatSync, globSync, mkdirSync
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { basename, dirname, extname, isAbsolute, join, matchesGlob, relative, resolve, sep } from 'node:path'
 import { enCurso, tiemposDe } from '../shared/etapas.ts'
-import { deTipo, type Archivo, type ArticuloHecho, type Avance, type AvanceCorto, type Card, type CarpetaDeVideo, type ImagenHecha, type MarcasDeRedes, type Pieza, type PiezasDeTodos, type PresentacionHecha, type Produce, type Render, type ServerPush, type SessionMeta, type VideoFinal, type VideoHecho } from '../shared/types.ts'
+import { deTipo, type Archivo, type ArticuloHecho, type Avance, type AvanceCorto, type Card, type CarpetaDeVideo, type ImagenHecha, type MarcasDeRedes, type Pieza, type PiezasDeTodos, type PresentacionHecha, type Produce, type PublicacionHecha, type Render, type ServerPush, type SessionMeta, type VideoFinal, type VideoHecho } from '../shared/types.ts'
 import { cuerpo, json } from './http.ts'
 import { IMAGE_TYPES } from './agent.ts'
 import { aLaPapelera, guardar, huella } from './disco.ts'
@@ -255,7 +255,8 @@ function otraVersion(meta: SessionMeta, sessions: Sessions): { antes: string; nu
  * redes de los videos (`marcas`, de `server/redes/`), sacadas de esa misma lista: el disco se recorre una vez, y `marcas`
  * solo ve los videos. Una pieza que sale en dos cards (una card duplicada mira las mismas carpetas) va una vez, con la
  * primera. `GET /api/piezas/archivo?ruta=…` sirve su archivo (el video, la portada de un artículo, una imagen), en
- * pequeño si se pide `&cuadro`. `POST /api/piezas/borrar` manda una a la Papelera.
+ * pequeño si se pide `&cuadro` (video), `&previa` (una foto con su proporción real) o `&mini` (imagen recortada).
+ * `POST /api/piezas/borrar` manda una a la Papelera.
  * `GET /api/cards/<id>/videos`: los videos terminados de un estilo, para la galería de su card. Devuelve si atendió la
  * petición.
  */
@@ -266,7 +267,9 @@ export async function piezasApi(
   sessions: Sessions,
   cards: Card[],
   marcas?: (videos: VideoHecho[]) => Promise<MarcasDeRedes | undefined>,
-  cuadro?: (video: string) => Promise<string>
+  cuadro?: (video: string) => Promise<string>,
+  miniatura?: (imagen: string) => Promise<string>,
+  previa?: (imagen: string) => Promise<string>
 ): Promise<boolean> {
   if (url.pathname === '/api/piezas' && req.method === 'GET') {
     const porRuta = new Map<string, Pieza>()
@@ -282,6 +285,12 @@ export async function piezasApi(
     // `&cuadro`: el primer cuadro de un video, en pequeño, para su tarjeta (`server/miniaturas.ts`). Si FFmpeg falla, no
     // hay imagen y la tarjeta se ve al reproducirlo.
     if (url.searchParams.has('cuadro') && cuadro) return servir(req, res, await cuadro(file).catch(() => ''))
+    // `&previa`: una foto con su proporción real, escalada a 400 px de alto, para la previa de un post de Facebook. La
+    // tarjeta enseña el post como se verá en el feed, no un recorte 4:3.
+    if (url.searchParams.has('previa') && previa) return servir(req, res, await previa(file).catch(() => file))
+    // `&mini`: la portada de una publicación, recortada 4:3 y en WebP. Una foto de celular tarda segundos en bajar y
+    // decodificar entera para un cuadro de 300 px; la miniatura se hace una vez y la tarjeta abre al instante.
+    if (url.searchParams.has('mini') && miniatura) return servir(req, res, await miniatura(file).catch(() => file))
     return servir(req, res, file)
   }
   // El ✕ de una pieza terminada: su archivo va a la Papelera; lo demás de su carpeta se queda. No si un agente trabaja en
@@ -383,7 +392,8 @@ const LISTAS: Partial<Record<Produce, (card: Card, sessions: Sessions) => Pieza[
     // Sus videos para las redes (`<nombre>-video.mp4`): piezas de video, para «Mis videos» y sus marcas.
     ...videosDe(card, sessions).map((v) => ({ ...v, tipo: 'video' as const }))
   ],
-  presentacion: (card, sessions) => presentacionesDe(card, sessions).map((p) => ({ ...p, tipo: 'presentacion' }))
+  presentacion: (card, sessions) => presentacionesDe(card, sessions).map((p) => ({ ...p, tipo: 'presentacion' })),
+  publicacion: (card, sessions) => publicacionesDe(card, sessions).map((p) => ({ ...p, tipo: 'publicacion' }))
 }
 
 /** Las piezas terminadas de una card, sea del tipo que sea. Una card sin `produce` es una herramienta: no enseña nada. */
@@ -518,6 +528,7 @@ export function articulosDe(card: Card, sessions: Sessions): ArticuloHecho[] {
     const articulo = one(folder, 'articulo.md') ?? json
     if (!articulo) continue
     const portada = one(folder, 'portada.png')
+    const registro = one(folder, 'publicado.json')
     articulos.push({
       titulo: (json && tituloDeArticulo(join(folder, json.ruta))) ?? basename(folder),
       archivo: articulo.ruta,
@@ -525,10 +536,25 @@ export function articulosDe(card: Card, sessions: Sessions): ArticuloHecho[] {
       t: articulo.t,
       sessionId: hilos.get(folder)?.id,
       cardId: card.id,
-      portada: portada ? join(folder, portada.ruta) : undefined
+      portada: portada ? join(folder, portada.ruta) : undefined,
+      publicado: registro ? publicadoDe(join(folder, registro.ruta)) : undefined
     })
   }
   return articulos.sort((a, b) => b.t - a.t)
+}
+
+/** Lo que `publicar.mjs` deja en `publicado.json` tras enviar el artículo: estado y URL, si los trae. */
+function publicadoDe(file: string): { estado?: string; url?: string } | undefined {
+  try {
+    const { estado, status, url } = JSON.parse(readFileSync(file, 'utf8')) as { estado?: string; status?: string; url?: string }
+    // `estado` es la intención (DRAFT/PUBLISHED); en los `publicado.json` viejos solo está `status`, que con la
+    // config clásica vale lo mismo.
+    const e = estado ?? status
+    return { estado: e === 'PUBLISHED' || e === 'DRAFT' ? e : undefined, url: typeof url === 'string' && url.startsWith('http') ? url : undefined }
+  } catch {
+    // El archivo existe: el artículo se envió aunque no se pueda leer el detalle.
+    return {}
+  }
 }
 
 /** El título de una presentación, el de su `presentacion.json`; `undefined` si no está o no se pudo leer. */
@@ -578,6 +604,54 @@ export function presentacionesDe(card: Card, sessions: Sessions): PresentacionHe
     })
   }
   return presentaciones.sort((a, b) => b.t - a.t)
+}
+
+/**
+ * Las publicaciones de Facebook terminadas de una card que las programa, de la más nueva a la más vieja. Cada pieza es
+ * su carpeta (ahí viven el texto, su imagen y lo programado): `archivo` es el `publicacion.md`, que es lo que su hilo
+ * abre en el monitor, y `portada`, su imagen. Del `publicacion.json` salen el `ref` de la cola de la nube, la página
+ * y la hora: «Mis publicaciones» sigue su estado real con ellos.
+ */
+export function publicacionesDe(card: Card, sessions: Sessions): PublicacionHecha[] {
+  // La carpeta de cada hilo sale de su meta, igual que en `videosDe` y `articulosDe`.
+  const hilos = new Map<string, SessionMeta>()
+  for (const meta of sessions.list().filter((s) => s.cardId === card.id && suyaDe(s))) {
+    const folder = resolve(folderOf(meta))
+    if ((hilos.get(folder)?.createdAt ?? Infinity) > meta.createdAt) hilos.set(folder, meta)
+  }
+  const publicaciones: PublicacionHecha[] = []
+  for (const folder of carpetasDe(card)) {
+    // El `publicacion.md` es el texto que abre el monitor; el `publicacion.json`, sus datos (texto, página, hora, ref).
+    const json = one(folder, 'publicacion.json')
+    const publicacion = one(folder, 'publicacion.md') ?? json
+    if (!publicacion) continue
+    let meta: { titulo?: string; texto?: string; ref?: string; pagina?: string; cuando?: string | number } = {}
+    if (json) {
+      try {
+        meta = JSON.parse(readFileSync(join(folder, json.ruta), 'utf8'))
+      } catch {
+        // Sin json legible la pieza va con lo que hay: título de la carpeta y sin datos de la cola.
+      }
+    }
+    // Solo crea pieza si está programada (tiene ref en la cola de la nube). Los borradores solo se ven en Mis publicaciones vía el endpoint de borradores.
+    if (!meta.ref) continue
+    const cuando = typeof meta.cuando === 'number' ? meta.cuando : Date.parse(meta.cuando ?? '')
+    const portada = one(folder, 'portada.png')
+    publicaciones.push({
+      titulo: meta.titulo?.trim() || hilos.get(folder)?.title || basename(folder),
+      texto: meta.texto?.trim() || '',
+      archivo: publicacion.ruta,
+      ruta: folder,
+      t: publicacion.t,
+      sessionId: hilos.get(folder)?.id,
+      cardId: card.id,
+      portada: portada ? join(folder, portada.ruta) : undefined,
+      ref: meta.ref,
+      ...(meta.pagina ? { pagina: meta.pagina } : {}),
+      ...(Number.isFinite(cuando) ? { cuando } : {})
+    })
+  }
+  return publicaciones.sort((a, b) => b.t - a.t)
 }
 
 /** Los archivos que son una imagen terminada: PNG, JPEG o WebP. Las que empiezan por `_` son a medias, como los videos. */

@@ -1,5 +1,5 @@
-import type { Locator, Page } from 'playwright-core'
-import { cerrar, elegirArchivo, pestana, SinSesion } from './navegador.ts'
+import type { BrowserContext, Locator, Page } from 'playwright-core'
+import { cerrar, elegirArchivo, liberarContexto, ocuparContexto, pestana, SinSesion } from './navegador.ts'
 import type { ModuloRed } from './index.ts'
 
 /**
@@ -32,6 +32,130 @@ async function cerrarTour(page: Page) {
   await page.evaluate((s) => document.querySelectorAll(s).forEach((e) => e.remove()), TOUR).catch(() => {})
 }
 
+/** Las fotos ya pedidas, por usuario: el avatar firmado de TikTok dura ~un año y el perfil casi no cambia, así que se pide una vez al día como mucho. */
+const fotos = new Map<string, { t: number; url?: string }>()
+// La foto casi no cambia y su URL firmada dura ~un año: una vez al día basta, y cada
+// re-descarga del perfil es una oportunidad de que TikTok sirva su shell anti-bot.
+const FOTO_MS = 24 * 3600 * 1000
+// Un fallo se reintenta cada media hora, no en cada consulta: así no se machaca a TikTok si el perfil no coopera.
+const REINTENTO_MS = 30 * 60 * 1000
+
+/** Los pedidos de foto van en fila: en paralelo, TikTok reta con su shell anti-bot al segundo perfil seguido. */
+let colaFotos: Promise<unknown> = Promise.resolve()
+const enCola = <T>(tarea: () => Promise<T>) => {
+  const p = colaFotos.then(tarea, tarea)
+  colaFotos = p.catch(() => {})
+  return p
+}
+
+/** El estudio de la cuenta: su HTML lleva su avatar aunque el perfil público se lo rete el WAF de TikTok. */
+const STUDIO = 'https://www.tiktok.com/tiktokstudio/content'
+
+/**
+ * La foto real del perfil de la cuenta. El passport solo da el avatar de letra autogenerado, y `api/user/detail` pide
+ * firma (responde vacío). El avatar se busca en el HTML del perfil (`__UNIVERSAL_DATA_FOR_REHYDRATION__`) y, si el WAF de
+ * TikTok reta ese perfil, en el de su estudio, que también lo lleva. Todo se pide con la sesión del navegador.
+ */
+async function fotoDePerfil(ctx: BrowserContext, username: string) {
+  const vieja = fotos.get(username)
+  if (vieja && Date.now() - vieja.t < (vieja.url ? FOTO_MS : REINTENTO_MS)) return vieja.url
+  const perfil = `https://www.tiktok.com/@${encodeURIComponent(username)}`
+  // 1) El HTML del perfil, pedido con la sesión (primero su petición, luego un fetch dentro de su página).
+  let url = avatarDe(await pedirHtml(ctx, perfil))
+  // 2) Si el perfil viene con el shell del WAF, el estudio de la cuenta: es su casa y siempre está disponible.
+  if (!url) url = avatarDeStudio(await pedirHtml(ctx, STUDIO))
+  // 3) Último recurso, solo donde se pueden abrir pestañas (Edge): el perfil en una pestaña nueva, ya renderizado.
+  if (!url) {
+    const page = await ctx.newPage().catch(() => null)
+    if (page) {
+      await page.goto(perfil, { waitUntil: 'domcontentloaded' }).catch(() => null)
+      const datos = await page
+        .evaluate(() => document.getElementById('__UNIVERSAL_DATA_FOR_REHYDRATION__')?.textContent ?? '')
+        .catch(() => '')
+      url = avatarDe(`<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__">${datos}</script>`)
+      await page.close().catch(() => {})
+    }
+  }
+  // Se guarda el resultado (la foto o el fallo, que reintenta a los REINTENTO_MS): no se vuelve a pedir en cada consulta.
+  fotos.set(username, { t: Date.now(), url })
+  return url
+}
+
+/** El HTML de una página de TikTok pedido con la sesión del navegador; vacío si no llegó entero (el WAF sirve un shell de ~1,5 KB). */
+async function pedirPerfil(ctx: BrowserContext, url: string) {
+  for (let intento = 0; intento < 3; intento++) {
+    if (intento) await new Promise((r) => setTimeout(r, 1500 * intento))
+    const r = await ctx.request
+      .get(url, {
+        headers: {
+          accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'accept-language': 'es-ES,es;q=0.9,en;q=0.8',
+          referer: 'https://www.tiktok.com/'
+        }
+      })
+      .catch(() => null)
+    const html = await r?.text().catch(() => '') ?? ''
+    if (html.length > 20000) return html
+  }
+  return ''
+}
+
+/** El HTML de una página de TikTok con la sesión del navegador: su petición directa y, si no llega entero, un fetch dentro de su página (misma huella, sin navegar). */
+async function pedirHtml(ctx: BrowserContext, url: string) {
+  let html = await pedirPerfil(ctx, url)
+  if (html.length > 20000) return html
+  const page = ctx.pages()[0]
+  if (!page) return ''
+  return page
+    .evaluate(async (u) => {
+      try {
+        return await (await fetch(u, { credentials: 'include' })).text()
+      } catch {
+        return ''
+      }
+    }, url)
+    .catch(() => '')
+}
+
+/** El avatar que traen los datos embidos del perfil (`__UNIVERSAL_DATA_FOR_REHYDRATION__`), o nada si vino el shell. */
+function avatarDe(html: string) {
+  const m = /<script id="__UNIVERSAL_DATA_FOR_REHYDRATION__"[^>]*>([\s\S]*?)<\/script>/.exec(html)
+  if (!m) return undefined
+  try {
+    const j = JSON.parse(m[1])
+    return buscarAvatar(j, 'avatarLarger') ?? buscarAvatar(j, 'avatarMedium') ?? buscarAvatar(j, 'avatarThumb')
+  } catch {
+    return undefined
+  }
+}
+
+/** El avatar de la cuenta dentro del HTML de su estudio: la URL de su foto de perfil, en la mayor resolución que venga. */
+function avatarDeStudio(html: string) {
+  const urls = [...html.matchAll(/https?:\\?\/\\?\/[^"'\\\s<]*?(?:avt|avatar)[^"'\\\s<]*/g)]
+    .map((m) => m[0].replaceAll('&amp;', '&'))
+    .filter((u, i, a) => a.indexOf(u) === i)
+  return urls.find((u) => u.includes(':1080:')) ?? urls.find((u) => u.includes(':720:')) ?? urls[0]
+}
+
+/** El primer avatar que encuentre en los datos embebidos del perfil, sea cual sea la ruta donde venga. */
+function buscarAvatar(o: unknown, clave: string): string | undefined {
+  if (!o || typeof o !== 'object') return undefined
+  if (Array.isArray(o)) {
+    for (const x of o) {
+      const r = buscarAvatar(x, clave)
+      if (r) return r
+    }
+    return undefined
+  }
+  const v = (o as Record<string, unknown>)[clave]
+  if (typeof v === 'string' && v) return v
+  for (const x of Object.values(o)) {
+    const r = buscarAvatar(x, clave)
+    if (r) return r
+  }
+  return undefined
+}
+
 export const tiktok: ModuloRed = {
   id: 'tiktok',
   nombre: 'TikTok',
@@ -41,10 +165,28 @@ export const tiktok: ModuloRed = {
   // Según su documentación, TikTok deja programar de 15 minutos a 10 días antes (blog «Introducing Video Scheduler»).
   horizonteDias: 10,
 
-  async cuenta(nav) {
-    const r = await (await nav()).request.get('https://www.tiktok.com/passport/web/account/info/?aid=1988').catch(() => null)
+  async cuenta(nav, alFoto) {
+    const ctx = await nav()
+    const r = await ctx.request.get('https://www.tiktok.com/passport/web/account/info/?aid=1988').catch(() => null)
     const datos = await r?.json().catch(() => null)
-    return { cuenta: datos?.data?.username ? `@${datos.data.username}` : null }
+    const d = datos?.data
+    const cuenta = d?.username ? `@${d.username}` : null
+    // La foto se pide en segundo plano para no frenar la consulta de la sesión: se devuelve la última que haya
+    // y la nueva llega en la próxima. Sin caché aún, la fila muestra el logo hasta que `fotoDePerfil` termine.
+    // Van de una en una: dos perfiles seguidos desde la misma IP hacen que TikTok sirva su shell anti-bot. El contexto
+    // queda ocupado mientras tanto, para que el navegador de la cuenta no se suelte antes de leer el perfil.
+    const foto = d?.username ? fotos.get(d.username)?.url : undefined
+    if (d?.username)
+      void enCola(async () => {
+        ocuparContexto(ctx)
+        try {
+          const url = await fotoDePerfil(ctx, d.username)
+          if (url) alFoto?.(url)
+        } finally {
+          liberarContexto(ctx)
+        }
+      }).catch(() => {})
+    return { cuenta, foto }
   },
 
   async programar(nav, p) {

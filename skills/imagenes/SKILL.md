@@ -32,6 +32,9 @@ Las imágenes no gastan créditos, ni en Flow ni en ChatGPT. No pidas permiso de
 - **Qué cambia de lugar:** en vertical, la composición se apila (sujeto al centro, aire arriba y abajo); en horizontal
   y en las apaisadas, el sujeto va a un tercio y el resto ocupa el ancho; en las verticales estrechas, se apila. Nunca
   se hace en una proporción para recortarla a otra.
+- **El mismo set para varias redes:** si las imágenes van a TikTok (9:16) y a Facebook (1:1), genera cada formato
+  completo con sus propios prompts — una tanda por formato, en subcarpeta (`fb/`, `tiktok/`) o con sufijo en el
+  nombre. Nunca adaptes ni recortes una imagen de otra proporción.
 
 ## Cómo trabajas
 

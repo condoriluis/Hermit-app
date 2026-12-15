@@ -13,7 +13,7 @@ import { toast } from './Toast'
  * agente). Su ✕ la manda a la Papelera. Se filtran por forma (vertical, horizontal o cuadrada), como en «Mis videos».
  * Las llena la card «Imágenes con IA» (skill `imagenes`); sin ninguna hecha todavía, la galería se ve vacía.
  */
-type Forma = 'todas' | 'vertical' | 'horizontal'
+type Forma = 'todas' | 'vertical' | 'horizontal' | 'cuadrada'
 /** La orientación de una imagen por su tamaño: vertical, horizontal o cuadrada (queda con las verticales). */
 const orientacion = (w: number, h: number): 'vertical' | 'horizontal' | 'cuadrada' => (h > w * 1.02 ? 'vertical' : w > h * 1.02 ? 'horizontal' : 'cuadrada')
 const escribiendo = (e: Event) => e.target instanceof HTMLElement && !!e.target.closest('input, textarea, select, [contenteditable="true"]')
@@ -24,7 +24,8 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   const { datos, error } = usePiezas(cards, sessions)
   // La ruta de la que está en la ficha: si la galería se recarga y ya no está, la ficha se cierra sola.
   const [viendo, setViendo] = useState<string | null>(null)
-  const [forma, setForma] = useState<Forma>('todas')
+  // Por defecto se ven las verticales (lo que más se genera para TikTok); «Todas» las mezcla todas las formas.
+  const [forma, setForma] = useState<Forma>('vertical')
   // La orientación de cada imagen, cuando su tarjeta la midió al cargarla.
   const [orientadas, setOrientadas] = useState<Record<string, 'vertical' | 'horizontal' | 'cuadrada'>>({})
   const imagenes = datos ? deTipo(datos.piezas, 'imagen') : []
@@ -35,7 +36,7 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   const enForma = imagenes.filter((i) => {
     const o = orientadaDe(i)
     if (!o || forma === 'todas') return true
-    return forma === 'horizontal' ? o === 'horizontal' : o !== 'horizontal'
+    return o === forma
   })
   const indice = viendo ? enForma.findIndex((i) => i.ruta === viendo) : -1
   const actual = indice >= 0 ? enForma[indice] : null
@@ -51,15 +52,19 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   const [fallo, setFallo] = useState('')
   // Antes de pasar a video se pregunta duración y música; con una sola imagen se ve su movimiento y se escucha.
   const [videoDe, setVideoDe] = useState<{ rutas: string[] } | null>(null)
-  const seleccion = imagenes.filter((i) => marcadas.has(i.ruta) && sinVideo.has(i.ruta))
+  // La selección es de lo que se ve: con un filtro puesto, el lote y el contador solo cuentan las de esa forma
+  // (las marcadas de otra forma siguen marcadas, pero no entran hasta que se vean).
+  const seleccion = enForma.filter((i) => marcadas.has(i.ruta) && sinVideo.has(i.ruta))
+  // Las que se ven y aún no tienen video: si no hay ninguna, ni el check ni el botón tienen sentido.
+  const candidatos = enForma.filter((i) => sinVideo.has(i.ruta))
   const marcar = (ruta: string, on: boolean) => setMarcadas((s) => {
     const n = new Set(s)
     if (on) n.add(ruta)
     else n.delete(ruta)
     return n
   })
-  const marcarTodas = (on: boolean) => setMarcadas(on ? new Set(enForma.filter((i) => sinVideo.has(i.ruta)).map((i) => i.ruta)) : new Set())
-  const todas = enForma.filter((i) => sinVideo.has(i.ruta)).length > 0 && enForma.filter((i) => sinVideo.has(i.ruta)).every((i) => marcadas.has(i.ruta))
+  const marcarTodas = (on: boolean) => setMarcadas(on ? new Set(candidatos.map((i) => i.ruta)) : new Set())
+  const todas = candidatos.length > 0 && candidatos.every((i) => marcadas.has(i.ruta))
   const pasarMarcadas = async (opcion: { conMusica: boolean; segundos: number; volumen?: number; pista?: string; pistas?: (string | undefined)[]; modo?: number; modos?: (number | undefined)[] }) => {
     const rutas = videoDe?.rutas ?? seleccion.map((i) => i.ruta)
     const porRuta = new Map(imagenes.map((i) => [i.ruta, i]))
@@ -93,7 +98,13 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
   // Incrustada en el estudio (`ocultarVacia`): sin imágenes ni error, no ocupa sitio; con error sí se ve.
   if (ocultarVacia && !error && (!datos || imagenes.length === 0)) return null
 
-  const cuenta = datos ? `${imagenes.length === 1 ? '1 imagen' : `${imagenes.length} imágenes`}, de la más nueva a la más vieja.` : !error && 'Buscando las imágenes terminadas…'
+  // Con un filtro puesto, el conteo habla solo de las que se ven (las verticales, las cuadradas…).
+  const formaNombre = forma === 'todas' ? '' : forma === 'vertical' ? ' verticales' : forma === 'horizontal' ? ' horizontales' : ' cuadradas'
+  const cuenta = datos
+    ? forma === 'todas'
+      ? `${imagenes.length === 1 ? '1 imagen' : `${imagenes.length} imágenes`}, de la más nueva a la más vieja.`
+      : `${enForma.length === 1 ? '1 imagen' : `${enForma.length} imágenes`}${formaNombre}.`
+    : !error && 'Buscando las imágenes terminadas…'
   const acciones = imagenes.length > 0 && (
     <>
       <div className="mis-formas" role="group" aria-label="Forma de la imagen">
@@ -103,7 +114,8 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
         {(
           [
             ['vertical', 'Verticales', 'vertical', 'De pie, como un TikTok'],
-            ['horizontal', 'Horizontales', 'horizontal', 'Apaisadas, como YouTube']
+            ['horizontal', 'Horizontales', 'horizontal', 'Apaisadas, como YouTube'],
+            ['cuadrada', 'Cuadradas', 'cuadrada', '1:1, como un post de Facebook']
           ] as const
         ).map(([f, nombre, icono, donde]) => (
           <button key={f} className={forma === f ? 'on' : ''} aria-pressed={forma === f} title={`${nombre} · ${donde}`} onClick={() => setForma(f)}>
@@ -111,11 +123,11 @@ export function MisImagenes({ cards, sessions, ocultarVacia = false, titulo = 'M
           </button>
         ))}
       </div>
-      {sinVideo.size > 0 && (
+      {candidatos.length > 0 && (
         <div className="mis-pasar">
-          <label className="mis-todas" title="Marcar todas las que se ven">
+          <label className="mis-todas" title="Marcar todas las que se ven para pasarlas a video">
             <input type="checkbox" checked={todas} onChange={(e) => marcarTodas(e.target.checked)} />
-            Todas
+            Marcar todas
           </label>
           <button
             className={`mis-ritmo${seleccion.length ? ' on' : ''}`}

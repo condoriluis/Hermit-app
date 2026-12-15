@@ -30,6 +30,17 @@ const SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googl
 const TOKEN = 'https://oauth2.googleapis.com/token'
 type Credenciales = { leer(nombre: string): string; escribir(nombre: string, valor: string | null): void }
 type Datos = { cuenta: CuentaYoutube | null; subidas: Record<string, SubidaYoutube>; borradores: Partial<Record<string, BorradorYoutube>>; ritmo?: Ritmo }
+/** Lo que las redes de verticales (`server/redes/youtube.ts`) usan del canal: la conexión, el token y el nombre. */
+export interface LecturaYoutube {
+  /** El id del canal conectado (`undefined` si no hay). */
+  canal(): string | undefined
+  /** Un token vigente para llamar a la API de YouTube. */
+  token(): Promise<string>
+  /** El canal conectado (nombre y foto); `null` si no hay. Si la API falla, devuelve lo último que se supo. */
+  cuenta(): Promise<CuentaYoutube | null>
+  /** El canal concedió el permiso para programar publicaciones (editar estado y fecha). */
+  programar(): boolean
+}
 /** Lo más pronto que «Pasar al ritmo nuevo» pone o mueve una fecha: YouTube pide que falten al menos dos minutos. */
 const MARGEN = 10 * 60_000
 
@@ -512,8 +523,24 @@ export function youtube(app: string, sessions: Sessions, cards: () => Card[], re
     }
   }
   setTimeout(() => { void seguir() }, 0).unref()
-  /** El canal conectado y un token para leer sus números (Ideas → «Tus videos»). */
-  const lectura = { canal: () => (conectado() ? datos.cuenta?.id : undefined), token }
+  /** El canal conectado y un token para leer sus números (Ideas → «Tus videos»), y lo que las redes de verticales necesitan. */
+  const lectura: LecturaYoutube = {
+    canal: () => (conectado() ? datos.cuenta?.id : undefined),
+    token,
+    cuenta: async () => {
+      if (!conectado()) return null
+      if (!datos.cuenta) {
+        try {
+          datos.cuenta = await cuenta()
+          guardarDatos()
+        } catch {
+          /* Si la API falla se reintenta en la próxima lectura; mientras, queda lo último que se supo. */
+        }
+      }
+      return datos.cuenta
+    },
+    programar: () => puedeProgramar()
+  }
   // `rutasEnCola`: los videos que esperan subirse o se suben, para no borrarlos con su hilo (`server/borrar-hilo.ts`).
   return { api, lectura, rutasEnCola: () => Object.values(datos.subidas).filter((s) => s.estado === 'cola' || s.estado === 'subiendo' || s.estado === 'preparando').flatMap((s) => (s.ruta ? [s.ruta] : [])), ocupado: () => eliminando ? 'Se están enviando videos de YouTube a la Papelera.' : activa || procesando ? 'Se está preparando una publicación de YouTube. Espera a que termine.' : recomendar.ocupado() ?? (autorizando || permiso && permiso.hasta > Date.now() ? 'Se está conectando el canal de YouTube.' : null) }
 }

@@ -905,7 +905,7 @@
   {
     "id": "imagenes",
     "title": "Imágenes con IA",
-    "description": "Genera hasta 10 imágenes con IA por tanda a partir de lo que le pidas; cada una queda en «Mis imágenes», lista para verla o borrarla. Sin video ni artículos.",
+    "description": "Genera hasta 10 imágenes con IA por tanda en el formato que pidas (vertical, cuadrada, horizontal…; también el mismo set para varias redes a la vez); cada una queda en «Mis imágenes», lista para verla o borrarla.",
     "skill": "imagenes",
     "produce": "imagen",
     "videosExtra": "{app}/data/imagenes/videos",

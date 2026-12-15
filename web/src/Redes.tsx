@@ -17,7 +17,7 @@ import './Redes.css'
  * videos», con su resumen); en la barra lateral, lo que falló; y una notificación cuando acaba lo que mandaste a programar.
  */
 
-const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' }
+const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube' }
 const DIA = 86400000
 const enFecha = (s: string) => new Date(s.replace(' ', 'T')).getTime()
 /** La llave de un destino (`'instagram'`, `'tiktok:c2'`): la que viaja en `borrador.destinos` y en `?d=` del ritmo. */
@@ -26,6 +26,12 @@ export const claveDestino = (d: { red: RedId; cuenta?: string }) => (d.cuenta ? 
 const nombres = (redes: RedId[]) => redes.map((r) => NOMBRE[r]).join(', ').replace(/, ([^,]+)$/, (_, u: string) => (/^[iI]/.test(u) ? ` e ${u}` : ` y ${u}`))
 /** Los destinos con nombre: `TikTok @cuenta`, `Instagram @cuenta`. */
 const nombresDestino = (ds: DestinoRed[]) => ds.map((d) => (d.nombre ? `${NOMBRE[d.red]} ${d.nombre}` : NOMBRE[d.red])).join(', ').replace(/, ([^,]+)$/, (_, u: string) => (/^[iI@]/.test(u) ? ` e ${u}` : ` y ${u}`))
+/**
+ * Los destinos a los que puede ir un video según su forma: el vertical a todos; el cuadrado solo a Facebook (las demás
+ * redes lo verían con bandas o recortado). Sin marcas todavía, todos: es lo que había antes de saber la forma.
+ */
+export const elegiblesDe = (marcas: MarcasDeRedes | null | undefined, ruta: string) =>
+  marcas?.cuadradas?.includes(ruta) ? (marcas.destinos ?? []).filter((d) => d.red === 'facebook') : (marcas?.destinos ?? [])
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 /** `'2026-10-12 16:00'` → `12 oct, 16:00`. */
 const corta = (cuando: string) => `${Number(cuando.slice(8, 10))} ${MESES[Number(cuando.slice(5, 7)) - 1]}, ${cuando.slice(11)}`
@@ -478,8 +484,8 @@ function FacebookVivo({ onIniciando }: { onIniciando?(si: boolean, hilo?: string
   )
 }
 
-/** El perfil público de cada red, para «Ver perfil». */
-const PERFIL: Record<RedId, (usuario: string) => string> = {
+/** El perfil público de cada red, para «Ver perfil». YouTube no entra: su canal se administra en Studio (ver `abrir`). */
+const PERFIL: Partial<Record<RedId, (usuario: string) => string>> = {
   tiktok: (u) => `https://www.tiktok.com/@${u}`,
   instagram: (u) => `https://www.instagram.com/${u}/`,
   // En Facebook el «usuario» de una página es su id numérico.
@@ -551,7 +557,13 @@ function RedFila(props: {
       .finally(() => setOcupado(false))
   }
 
-  const conectar = () => (red.token ? setPegando(true) : props.onConectar())
+  // YouTube no se conecta desde aquí: el canal es el mismo de los videos largos, y se conecta en la sección «YouTube»,
+  // debajo de esta misma pantalla. «Conectar» y «Cambiar de cuenta» llevan hasta ahí.
+  const irAlCanal = () => document.getElementById('youtube-canal')?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  const conectar = () => {
+    if (red.id === 'youtube') return irAlCanal()
+    return red.token ? setPegando(true) : props.onConectar()
+  }
   // Un token que caduca: se avisa una semana antes, o si no se sabe cuándo y la renovación está fallando.
   const caduca = red.caduca && new Date(red.caduca).toLocaleDateString('es-MX', { day: 'numeric', month: 'long' })
   const vence =
@@ -560,16 +572,26 @@ function RedFila(props: {
       : !red.caduca && red.renovacion
         ? `${red.renovacion}. Se vuelve a intentar sola; si sigue fallando, genera otro token y pégalo con «Cambiar de cuenta».`
         : ''
-  const opciones = [
-    ...(sesion ? [{ value: 'perfil', label: 'Ver perfil ↗' }] : []),
-    ...(red.pagina ? [{ value: 'abrir', label: `Abrir ${red.pagina}` }] : []),
-    // En Facebook se reconecta la cuenta entera (desde la fila de abajo), no cada página.
-    ...(red.id === 'facebook' ? [] : [{ value: 'cambiar', label: sesion ? 'Cambiar de cuenta' : 'Conectar' }]),
-    ...(props.onQuitar ? [{ value: 'quitarCuenta', label: 'Quitar cuenta' }] : red.token ? [{ value: 'quitar', label: 'Quitar' }] : []),
-  ]
+  const opciones =
+    red.id === 'youtube'
+      ? [
+          ...(red.pagina ? [{ value: 'abrir', label: `Abrir ${red.pagina}` }] : []),
+          { value: 'canal', label: sesion ? 'Cambiar de canal' : 'Conectar canal' }
+        ]
+      : [
+          ...(sesion && PERFIL[red.id] ? [{ value: 'perfil', label: 'Ver perfil ↗' }] : []),
+          ...(red.pagina ? [{ value: 'abrir', label: `Abrir ${red.pagina}` }] : []),
+          // En Facebook se reconecta la cuenta entera (desde la fila de abajo), no cada página.
+          ...(red.id === 'facebook' ? [] : [{ value: 'cambiar', label: sesion ? 'Cambiar de cuenta' : 'Conectar' }]),
+          ...(props.onQuitar ? [{ value: 'quitarCuenta', label: 'Quitar cuenta' }] : red.token ? [{ value: 'quitar', label: 'Quitar' }] : [])
+        ]
   function elegir(que: string) {
     // En Facebook el perfil de una página va por su id, no por su nombre.
-    if (que === 'perfil' && sesion) window.open(PERFIL[red.id](red.id === 'facebook' && props.cuenta ? props.cuenta.id : sesion.replace(/^@/, '')), '_blank', 'noreferrer')
+    if (que === 'perfil' && sesion) {
+      const perfil = PERFIL[red.id]
+      if (perfil) window.open(perfil(red.id === 'facebook' && props.cuenta ? props.cuenta.id : sesion.replace(/^@/, '')), '_blank', 'noreferrer')
+    }
+    if (que === 'canal') irAlCanal()
     // La página de gestión (TikTok Studio) abre en el navegador de ESA cuenta: en la app, su panel a la derecha; en
     // Edge, su ventana. Así se corrige a mano lo programado sin cambiar de sesión. `externo` (Facebook) va al navegador
     // del sistema, que es donde está la sesión.
@@ -607,7 +629,7 @@ function RedFila(props: {
           !pegando && (
             <>
               <button className="primary" onClick={conectar}>
-                {sesion ? 'Conectar otra vez' : 'Conectar'}
+                {sesion ? 'Conectar otra vez' : red.id === 'youtube' ? 'Conectar canal' : 'Conectar'}
               </button>
               {/* Una cuenta sin sesión no tiene menú donde quitarla: el botón va al lado de «Conectar». */}
               {props.onQuitar && (
@@ -642,7 +664,7 @@ function RedFila(props: {
       {vence && <p className="bad small fila-extra">{vence}</p>}
       {props.sinVideo.length > 0 && (
         <div className="fila-extra">
-          <p className="muted small">Su archivo ya no está en el disco, pero el video sigue en la nube: se reintenta o se quita desde aquí.</p>
+          <p className="muted small">Su archivo ya no está en el disco, pero el video ya está en la red: se reintenta o se quita desde aquí.</p>
           {props.sinVideo.map((p) => (
             <div className="sin-video" key={p.ref} title={`${p.ruta}\n${p.texto}`}>
               <span>{p.ruta.split(/[\\/]/).pop()}</span>
@@ -794,9 +816,9 @@ export function usePublicar(card: Card | null, videos: VideoHecho[] | null): { b
   if (!card || !videos) return { barra: null, insignia: () => null }
   const verticales = new Set(estado?.verticales)
   const destinos = estado?.destinos ?? []
-  // Falta el que no está en alguno de los destinos conectados.
+  // Falta el que no está en alguno de los destinos a los que puede ir (el cuadrado, solo Facebook).
   const enDestino = (v: VideoHecho, d: DestinoRed) => estado?.publicaciones[v.ruta]?.some((p) => p.red === d.red && (p.cuenta ?? null) === (d.cuenta ?? null))
-  const faltan = videos.filter((v) => verticales.has(v.ruta) && destinos.some((d) => !enDestino(v, d)))
+  const faltan = videos.filter((v) => verticales.has(v.ruta) && elegiblesDe(estado, v.ruta).some((d) => !enDestino(v, d)))
   const a = estado?.ajustes
 
   function cambiar(c: Partial<RedesDelEstilo>) {
@@ -826,7 +848,7 @@ export function usePublicar(card: Card | null, videos: VideoHecho[] | null): { b
         </>
       )}
       {revisar && (
-        <Programar videos={revisar} destinos={destinos} pubs={estado?.publicaciones} fijos={a?.tags ?? []} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), leer())} />
+        <Programar videos={revisar} destinos={destinos} cuadradas={estado?.cuadradas} pubs={estado?.publicaciones} fijos={a?.tags ?? []} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), leer())} />
       )}
     </div>
   )
@@ -861,7 +883,7 @@ export function Marcas({ marcas, ruta, onCambio, onError }: { marcas?: MarcasDeR
       {ps.map((p) => (
         <Insignia key={claveDestino(p)} p={p} nombre={marcas.destinos.find((d) => d.red === p.red && (d.cuenta ?? null) === (p.cuenta ?? null))?.nombre} onCambio={onCambio} onError={onError} />
       ))}
-      {marcas.destinos
+      {elegiblesDe(marcas, ruta)
         .filter((d) => !ps.some((p) => p.red === d.red && (p.cuenta ?? null) === (d.cuenta ?? null)))
         .map((d) => (
           <span className="insignia falta" key={claveDestino(d)}>
@@ -882,7 +904,7 @@ export function estadoEnRedes(marcas: MarcasDeRedes, ruta: string): EstadoRedes 
   const ps = marcas.publicaciones[ruta] ?? []
   if (ps.some((p) => p.estado === 'error')) return 'fallaron'
   if (ps.some((p) => p.estado === 'cola' || p.estado === 'subiendo')) return 'enCola'
-  return marcas.destinos.every((d) => ps.some((p) => p.red === d.red && (p.cuenta ?? null) === (d.cuenta ?? null))) ? 'listos' : 'faltan'
+  return elegiblesDe(marcas, ruta).every((d) => ps.some((p) => p.red === d.red && (p.cuenta ?? null) === (d.cuenta ?? null))) ? 'listos' : 'faltan'
 }
 
 const ESTADOS: { id: EstadoRedes; uno: string; varios: string }[] = [
@@ -914,7 +936,7 @@ export function ResumenRedes(props: { marcas?: MarcasDeRedes; videos: VideoHecho
       <div className="resumen-redes todo-bien">
         <span className="resumen-check">✓</span>
         <span>
-          <strong>Todo programado.</strong> {total === 1 ? 'El vertical ya está' : `Los ${total} verticales ya están`} en {nombresDestino(marcas.destinos)}
+          <strong>Todo programado.</strong> {total === 1 ? 'El video ya está' : `Los ${total} videos ya están`} en {nombresDestino(marcas.destinos)}
           {ultimo ? `; el último sale el ${corta(ultimo)}.` : ', y ya salieron.'}
         </span>
       </div>
@@ -925,7 +947,7 @@ export function ResumenRedes(props: { marcas?: MarcasDeRedes; videos: VideoHecho
   return (
     <section className="resumen-redes lote">
       <strong>{nombresDestino(marcas.destinos)}</strong>
-      <span className="muted small">Verticales ·</span>
+      <span className="muted small">Videos ·</span>
       {ESTADOS.map(({ id, uno, varios }) => {
         const n = cuenta(id)
         if (!n) return null
@@ -942,7 +964,7 @@ export function ResumenRedes(props: { marcas?: MarcasDeRedes; videos: VideoHecho
           Revisar y programar ({faltan.length})
         </button>
       )}
-      {revisar && <Programar videos={revisar} destinos={marcas.destinos} pubs={marcas.publicaciones} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), props.onCambio())} />}
+      {revisar && <Programar videos={revisar} destinos={marcas.destinos} cuadradas={marcas.cuadradas} pubs={marcas.publicaciones} onClose={() => setRevisar(null)} onHecho={() => (setRevisar(null), props.onCambio())} />}
     </section>
   )
 }
@@ -1013,7 +1035,7 @@ ${v.cuando.slice(11)} · ${ya[i] ? 'salió' : 'programado'}`).join('')
         {logo && (
           <>
             <strong>
-              {NOMBRE[c.red]}
+              {c.red === 'youtube' ? 'YouTube Shorts' : NOMBRE[c.red]}
               {c.nombre ? ` ${c.nombre}` : ''}
               {c.posts ? ' · posts' : ''}
             </strong>:{' '}
@@ -1167,7 +1189,7 @@ export function AvisoRedes({ connected }: { connected: boolean }) {
         </button>
       ))}
       {sinVideo > 0 && (
-        <button className="aviso-redes" title="Su archivo ya no está en el disco, pero el video sigue en la nube: en Opciones → Redes está qué falló, «Reintentar» y la ✕" onClick={opciones}>
+        <button className="aviso-redes" title="Su archivo ya no está en el disco, pero el video ya está en la red: en Opciones → Redes está qué falló, «Reintentar» y la ✕" onClick={opciones}>
           <span>
             {sinVideo} {sinVideo === 1 ? 'falló' : 'fallaron'} en redes · sin archivo
           </span>
@@ -1217,19 +1239,24 @@ type Fila = { video: VideoHecho; incluir: boolean; borrador?: Borrador; error?: 
  * cada destino conectado donde aún no está — en las redes de varias cuentas, se elige a cuál va cada video. Pueden ser
  * de varios estilos («Mis videos»). Solo escribe los marcados.
  */
-function Programar({ videos, destinos, pubs, fijos = [], onClose, onHecho }: { videos: VideoHecho[]; destinos: DestinoRed[]; pubs?: Record<string, Publicacion[]>; fijos?: string[]; onClose(): void; onHecho(): void }) {
-  // A qué destinos puede ir cada video: los conectados donde aún no está (o donde falló). Lo demás no se ofrece.
+function Programar({ videos, destinos, pubs, fijos = [], cuadradas, onClose, onHecho }: { videos: VideoHecho[]; destinos: DestinoRed[]; pubs?: Record<string, Publicacion[]>; fijos?: string[]; cuadradas?: string[]; onClose(): void; onHecho(): void }) {
+  // A qué destinos puede ir cada video: los conectados que su forma admite (el cuadrado, solo Facebook) y donde aún no
+  // está (o donde falló). Lo demás no se ofrece.
   const destinosDe = (v: VideoHecho) =>
     destinos.filter((d) => {
+      if (cuadradas?.includes(v.ruta) && d.red !== 'facebook') return false
       const p = pubs?.[v.ruta]?.find((x) => x.red === d.red && (x.cuenta ?? null) === (d.cuenta ?? null))
       return !p || p.estado === 'error'
     })
-  const [filas, setFilas] = useState<Fila[]>(videos.map((video) => ({ video, incluir: true, destinos: destinosDe(video).map(claveDestino) })))
+  // Nada marcado por defecto: la IA solo escribe los textos de los videos que elijas.
+  const [filas, setFilas] = useState<Fila[]>(videos.map((video) => ({ video, incluir: false, destinos: destinosDe(video).map(claveDestino) })))
   const [escribiendo, setEscribiendo] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState('')
   const marcados = filas.filter((f) => f.incluir)
   const listos = marcados.filter((f) => f.borrador).length
+  // Los que el agente no pudo escribir van vacíos: hay que escribirlos a mano antes de programar.
+  const sinTexto = marcados.filter((f) => f.borrador && !f.borrador.texto.trim()).length
   // Sin destino marcado no va a ninguna parte: no entra en el envío.
   const elegidos = marcados.filter((f) => f.borrador?.texto.trim() && f.destinos.length)
   const todos = marcados.length === filas.filter((f) => !f.error).length
@@ -1278,9 +1305,9 @@ function Programar({ videos, destinos, pubs, fijos = [], onClose, onHecho }: { v
       <div className="modal programar" onClick={(e) => e.stopPropagation()}>
         <h2>Programar en {nombresDestino(destinos)}</h2>
         <p className="modal-body">
-          {listos < marcados.length ? `El agente está escribiendo los textos… ${listos} de ${marcados.length}. ` : 'Cambia lo que quieras. '}
-          Marca solo los que quieras subir ahora: los demás siguen esperando. En cada video eliges a qué cuentas va; cada uno cae en el siguiente hueco libre
-          del calendario de su destino (el ritmo se cambia en «Mis videos» → Ritmo de publicación). Un hueco a menos de 20 minutos de ahora no cuenta: la red necesita ese tiempo para subirlo. Si un video ya va a otro destino, lleva su mismo texto.
+          {marcados.length > 0 && listos < marcados.length ? `El agente escribe los textos… ${listos} de ${marcados.length}. ` : ''}
+          {sinTexto ? `${sinTexto} quedaron sin texto: escríbelos a mano. ` : ''}
+          Elige qué videos subir ahora: los que no marques siguen esperando. En cada uno eliges a qué cuentas va y cae en el siguiente hueco libre de su calendario; si ya va a otro destino, lleva su mismo texto.
           {fijos.length > 0 && ` Los hashtags fijos del estilo ya van puestos.`}
         </p>
         <label className="programar-todos">
@@ -1309,8 +1336,9 @@ function Programar({ videos, destinos, pubs, fijos = [], onClose, onHecho }: { v
                   <p className="muted small">{f.incluir ? 'Escribiendo…' : 'Márcalo y el agente escribe su texto.'}</p>
                 ) : (
                   <>
-                    {f.borrador.aviso && <p className="muted small">No se pudo escribir solo ({f.borrador.aviso}). Escríbelo tú:</p>}
-                    <textarea rows={3} value={f.borrador.texto} placeholder="El texto del video" onChange={(e) => cambiar(f.video.ruta, { texto: e.target.value })} />
+                    {f.borrador.aviso && <p className="bad small">No se pudo escribir solo ({f.borrador.aviso}). Escríbelo tú:</p>}
+                    {!f.borrador.aviso && !f.borrador.texto.trim() && <p className="bad small">Este video quedó sin texto: escríbelo tú.</p>}
+                    <textarea rows={6} value={f.borrador.texto} placeholder="El texto del video" onChange={(e) => cambiar(f.video.ruta, { texto: e.target.value })} />
                     <Tags tags={f.borrador.tags} onCambio={(tags) => cambiar(f.video.ruta, { tags })} placeholder="Añadir hashtag…" />
                   </>
                 )}

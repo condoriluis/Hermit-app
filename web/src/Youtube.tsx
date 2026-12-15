@@ -66,12 +66,12 @@ export function YoutubeOpciones() {
     finally { setOcupado(false) }
   }
   return (
-    <div className="item">
+    <div className="item" id="youtube-canal">
       <div className="fila">
         {conexion?.cuenta?.foto ? <FotoCuenta src={conexion.cuenta.foto} de="youtube" /> : <Logo de="youtube" nombre="YouTube" />}
         <div className="fila-nombre">
           <strong>YouTube</strong>
-          <span>Revisar y programar videos largos en tu canal</span>
+          <span>Tu canal: aquí se revisan y programan los videos largos; los Shorts salen desde «Mis videos» → Redes</span>
           <button className={`resumen ${abierto ? 'on' : ''}`} onClick={() => setAbierto(!abierto)}>Conexión y ayuda</button>
         </div>
         <span className={`estado ${conexion?.conectando ? 'moviendo' : conexion?.cuenta ? '' : 'apagado'}`}>

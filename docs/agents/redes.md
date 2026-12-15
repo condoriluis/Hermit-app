@@ -1,7 +1,16 @@
-# Redes: trabajar con la cola de TikTok, Instagram y Facebook
+# Redes: trabajar con la cola de TikTok, Instagram, Facebook y YouTube Shorts
 
 Cómo funciona está en la cabecera de `server/redes/index.ts` y en los ADR 0002 (TikTok por su página) y 0003 (Instagram
 por la nube). Esto es lo que un hilo necesita para mirarla o moverla sin escribir scripts nuevos.
+
+## La forma del video decide el destino
+
+`forma()` (ffprobe, una vez por archivo y versión) clasifica cada video: **vertical** va a todos los destinos;
+**cuadrado** (1:1, ±2 %) solo a **Facebook** — su feed lo lucra y Meta lo acepta (16:9↔9:16 según su error 1363040),
+mientras en TikTok e Instagram se vería con bandas o recortado; **horizontal** no entra en las redes (es para el
+YouTube de videos largos, otro flujo). Los cuadrados elegibles van en `marcas.cuadradas`, y la interfaz ofrece a cada
+video solo los destinos que su forma admite (`elegiblesDe` en `web/src/Redes.tsx`); el servidor lo vuelve a filtrar
+en `/api/redes/programar`. Sin Facebook conectado, un cuadrado ni se ofrece.
 
 ## Facebook (`server/redes/facebook.ts`)
 
@@ -30,6 +39,22 @@ por la nube). Esto es lo que un hilo necesita para mirarla o moverla sin escribi
   tarjeta no espera a la nube y la imagen sigue viéndose después de publicarse; `?mini` sirve su recorte 4:3 en WebP
   (`&mini` en `/api/piezas/archivo` para una portada), no la foto entera en un cuadro de 300 px.
 
+## YouTube Shorts (`server/redes/youtube.ts`)
+
+- Las verticales de «Mis videos» también salen por YouTube: el mismo canal OAuth de los videos largos (Opciones →
+  Redes → YouTube), destino `youtube`, sin cuenta propia. Es el único destino de la cola que sube por API en vez de
+  navegador o nube.
+- `programar` sube el video con `subirYoutube` (reanudable, una `SubidaYoutube` por `ref` en
+  `data/redes/youtube.json`) y lo deja privado con `publishAt` (`programarShort`, sin miniatura: YouTube saca la
+  portada del video y un vertical ≤ 3 min se clasifica Short solo). Título: la primera línea del texto; descripción:
+  texto + hashtags. `estados` pregunta `videos?part=status` cada minuto; `quitar` borra el video del canal.
+- La API de YouTube tiene cupo (~10 000 unidades/día, 1 600 por video ≈ 6 subidas): `horizonteDias: 0.5` solo sube lo
+  que sale en las próximas ~12 h, y lo ya subido (`tiene`) entra siempre porque `reacomodar` solo cambia su `publishAt`,
+  sin volver a subirlo ni gastar cupo. El ritmo de Shorts no pasa de `SUBIDAS_POR_DIA` por día.
+- Sin el permiso de programación del canal o con la sesión caída, `programar` lanza `SinSesion`: la cola espera y
+  sigue sola al reconectar (la fila avisa con `renovacion`). Los videos largos de YouTube son otro flujo
+  (`server/youtube.ts` + `/api/youtube`), con su propio calendario y ritmo.
+
 ## Antes de programar
 
 - Se publica lo de **El Diff**. Los de `video-explicativo` llevan el cierre de su propio canal: pregunta antes de
@@ -53,10 +78,11 @@ quita de la red.
 - Programar es `POST /api/redes/borradores` (los textos que escribe Claude) y después `POST /api/redes/programar`, con la
   `cardId` y las rutas. Cada una cae en el siguiente hueco libre del ritmo de su destino (el de la cuenta si tiene, si
   no, `ritmo` en `data/redes/redes.json`).
-- El ritmo lo elige el usuario en «Mis videos» → Ritmo de publicación (`/api/redes/ritmo`, uno por destino con `?d=`; el
-  de YouTube, `/api/youtube/ritmo`). Cambiarlo no mueve lo ya programado: eso es `POST /api/redes/reacomodar`, que solo
-  se hace si el usuario lo pide. Mueve lo de la cola y lo de Instagram (otra vez a la nube con su `ref`, sin subir el
-  video); lo que ya está en TikTok se queda a su hora.
+- El ritmo lo elige el usuario en «Mis videos» → Ritmo de publicación (`/api/redes/ritmo`, uno por destino con `?d=`;
+  el de los videos largos de YouTube, `/api/youtube/ritmo`). Cambiarlo no mueve lo ya programado: eso es
+  `POST /api/redes/reacomodar`, que solo se hace si el usuario lo pide. Mueve lo de la cola, lo de Instagram (otra vez
+  a la nube con su `ref`, sin subir el video) y lo de YouTube (cambia el `publishAt` del video ya subido); lo que ya
+  está en TikTok se queda a su hora.
 - Las imágenes también se publican: «Pasar a video» en «Mis imágenes» (o `POST /api/piezas/video`) las vuelve
   `<nombre>-video.mp4` junto a ellas —6 s, acercamiento suave, `server/video-de-imagen.ts`— y ese mp4 es una pieza de
   video de la card `imagenes`: aparece en «Mis videos», con sus marcas y el mismo «Revisar y programar» (el texto lo

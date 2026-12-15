@@ -50,7 +50,9 @@
 .sin-video .insignia { align-self: center; margin-top: 0; }
 
 .modal.programar { width: min(820px, calc(100vw - 32px)); max-height: calc(100vh - 48px); display: flex; flex-direction: column; }
-.programar-lista { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; margin: 14px -8px 0; padding: 0 8px; }
+/* Las instrucciones se leen completas: quien scrollea es la lista de videos, no este párrafo. */
+.modal.programar .modal-body { flex: none; overflow: visible; }
+.programar-lista { flex: 1 1 auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; margin: 14px -8px 0; padding: 0 8px; }
 .programar-fila { display: flex; gap: 14px; padding: 10px; border-radius: var(--radio); background: var(--panel-2); border: 1px solid var(--line); transition: opacity 0.15s; }
 .programar-fila.fuera { opacity: 0.45; }
 .programar-fila video { height: 150px; aspect-ratio: 9 / 16; border-radius: 8px; background: var(--bg); object-fit: cover; flex: none; }
@@ -58,7 +60,7 @@
 .programar-nombre { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
 .programar-nombre input { accent-color: var(--accent); }
 .programar-nombre .muted { font-family: var(--mono); font-size: 11px; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.programar-texto textarea { width: 100%; resize: vertical; padding: 8px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); outline: none; font: inherit; font-size: 13px; line-height: 1.45; color: var(--text); }
+.programar-texto textarea { width: 100%; field-sizing: content; min-height: 64px; max-height: min(240px, 30vh); resize: vertical; padding: 8px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); outline: none; font: inherit; font-size: 13px; line-height: 1.45; color: var(--text); }
 .programar-texto textarea:focus { border-color: var(--accent); }
 
 /* En la barra lateral, sobre el historial: lo que falló en redes, con un punto rojo (los estilos, en Barra.css). */
@@ -114,7 +116,7 @@
 
 /* En «Programar», a qué destinos va cada video: fichas que se encienden y se apagan. */
 .programar-destinos { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.chip.destino { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12px; cursor: pointer; }
+.chip.destino { padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12px; cursor: pointer; user-select: none; }
 .chip.destino.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 600; }
 
 /* «Mis publicaciones»: la tarjeta es la previa real de Facebook y, debajo, su estado y sus acciones. Así se ve el post

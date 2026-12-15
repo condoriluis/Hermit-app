@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { join, resolve, sep } from 'node:path'
 import test, { type TestContext } from 'node:test'
-import { programarYoutube } from './youtube-publicacion.ts'
+import { programarShort, programarYoutube } from './youtube-publicacion.ts'
 import type { SubidaYoutube } from './youtube-subida.ts'
 import { propuestaYoutube, miniaturasYoutube } from './youtube-catalogo.ts'
 import { fechasYoutube, fechaLocalYoutube } from '../shared/youtube-fechas.ts'
@@ -91,6 +91,54 @@ test('una fecha vencida o un video público no dispara una publicación', async 
   await assert.rejects(programarYoutube(subida, async () => 'prueba', () => {}), /fecha.*pasó/)
   publico = true
   await assert.rejects(programarYoutube(subida, async () => 'prueba', () => {}), /ya es público/)
+  assert.equal(escrituras, 0)
+})
+
+test('un Short se programa sin miniatura: privado con publishAt y fecha confirmada', async (t) => {
+  const { subida } = preparar(t)
+  delete subida.datos.miniatura
+  delete subida.datos.huellaMiniatura
+  delete subida.datos.revisado
+  const pasos: string[] = []
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    pasos.push(init.method ?? 'GET')
+    if (!init.method) return Response.json({ items: [{ status: { privacyStatus: 'private' } }] })
+    const j = JSON.parse(String(init.body))
+    assert.equal(j.id, 'id-guardado')
+    assert.equal(j.status.privacyStatus, 'private')
+    assert.equal(j.status.publishAt, subida.datos.cuando)
+    assert.equal(j.snippet.title, 'Título revisado')
+    return Response.json(j)
+  })
+  await programarShort(subida, async () => 'prueba', () => {})
+  assert.deepEqual(pasos, ['GET', 'PUT'])
+  assert.equal(subida.estado, 'programado')
+})
+
+test('un Short ya programado no se repite: el reintento solo comprueba la fecha', async (t) => {
+  const { subida } = preparar(t)
+  let escrituras = 0
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    if (init.method) escrituras++
+    return Response.json({ items: [{ status: { privacyStatus: 'private', publishAt: subida.datos.cuando } }] })
+  })
+  await programarShort(subida, async () => 'prueba', () => {})
+  assert.equal(escrituras, 0)
+  assert.equal(subida.estado, 'programado')
+})
+
+test('un Short público o con fecha vencida no se programa', async (t) => {
+  const { subida } = preparar(t)
+  let publico = false
+  let escrituras = 0
+  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+    if (init.method) escrituras++
+    return Response.json({ items: [{ status: { privacyStatus: publico ? 'public' : 'private' } }] })
+  })
+  subida.datos.cuando = new Date(Date.now() - 1000).toISOString()
+  await assert.rejects(programarShort(subida, async () => 'prueba', () => {}), /fecha.*pasó/)
+  publico = true
+  await assert.rejects(programarShort(subida, async () => 'prueba', () => {}), /ya es público/)
   assert.equal(escrituras, 0)
 })
 

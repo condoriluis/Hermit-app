@@ -549,7 +549,7 @@ export interface Enlace {
 }
 
 /** Las redes donde Hermit programa los videos verticales terminados (`server/redes/`). Cada una es un módulo. */
-export type RedId = 'tiktok' | 'instagram' | 'facebook'
+export type RedId = 'tiktok' | 'instagram' | 'facebook' | 'youtube'
 
 /**
  * Una cuenta de una red que admite varias (hoy, TikTok: cada una con su sesión de navegador, su cola y su ritmo).
@@ -689,6 +689,8 @@ export interface Publicacion extends Borrador {
  */
 export interface MarcasDeRedes {
   verticales: string[]
+  /** Los videos cuadrados (1:1): solo pueden ir a Facebook, donde su feed los lucra; en TikTok e Instagram se verían con bandas. */
+  cuadradas?: string[]
   publicaciones: Record<string, Publicacion[]>
   redes: RedId[]
   /** Los destinos a los que se puede programar: cada red conectada, y cada cuenta de las que admiten varias. */

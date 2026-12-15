@@ -7,7 +7,7 @@ import { Logo } from './Logos'
 import { claveDestino } from './Redes'
 import './Ritmos.css'
 
-const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook' }
+const NOMBRE: Record<RedId, string> = { tiktok: 'TikTok', instagram: 'Instagram', facebook: 'Facebook', youtube: 'YouTube' }
 
 /**
  * En «Mis videos»: a qué ritmo salen los videos. Cada destino tiene el suyo: cada cuenta de TikTok el suyo (si no
@@ -42,9 +42,11 @@ function RitmosRedes({ onAlguna }: { onAlguna(si: boolean): void }) {
     if (destinos) onAlguna(destinos.length > 0)
   }, [destinos])
   // La entrada `posts` de Facebook es su segundo calendario (los posts tienen su ritmo): el editor de abajo ya la cubre.
+  // El `youtube` del calendario es el de los Shorts; el de los videos largos es el `/api/youtube` de abajo, y se nombra
+  // aparte para que no haya dos «YouTube» iguales.
   return (destinos ?? []).filter((d) => !d.posts).map((d) => (
     <div key={claveDestino(d)} className="ritmo-grupo">
-      <RitmoDe base="/api/redes" d={claveDestino(d)} titulo={d.nombre ? `${NOMBRE[d.red]} ${d.nombre}` : NOMBRE[d.red]} logos={[d.red]} evento="hermit-redes" onConectada={() => {}} />
+      <RitmoDe base="/api/redes" d={claveDestino(d)} titulo={d.red === 'youtube' ? 'YouTube Shorts' : d.nombre ? `${NOMBRE[d.red]} ${d.nombre}` : NOMBRE[d.red]} logos={[d.red]} evento="hermit-redes" onConectada={() => {}} />
       {/* Facebook mezcla videos y posts: cada tipo tiene su ritmo (los posts viven en la nube y no se reacomodan). */}
       {d.red === 'facebook' && (
         <RitmoDe base="/api/redes" d={claveDestino(d)} posts titulo={`${d.nombre ?? 'Facebook'} · posts`} logos={['facebook']} evento="hermit-redes" onConectada={() => {}} />

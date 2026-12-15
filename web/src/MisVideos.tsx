@@ -39,13 +39,17 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
   // Un estilo que ya no tiene videos es como «Todos».
   const filtro = estilo && cuantos.has(estilo) ? estilo : undefined
   const vistos = filtro ? videos.filter((v) => v.cardId === filtro) : videos
-  // Un estado que ya no tiene videos (los arreglaste) es como ninguno.
-  const enEstado = porEstado && datos?.redes ? vistos.filter((v) => estadoEnRedes(datos.redes!, v.ruta) === porEstado) : []
-  const enRejilla = enEstado.length ? enEstado : vistos
   // Sin forma leída (`vertical` undefined) se cuenta como vertical: es lo que sale en TikTok, Reels y Shorts.
-  const enForma = enRejilla.filter((v) => (forma === 'todas' ? true : forma === 'horizontal' ? v.vertical === false : v.vertical !== false))
+  const enForma = vistos.filter((v) => (forma === 'todas' ? true : forma === 'horizontal' ? v.vertical === false : v.vertical !== false))
+  // Las redes llevan verticales y, solo en Facebook, cuadrados: en «Horizontales» (donde caen los cuadrados) el resumen
+  // y el calendario se muestran si hay alguno de esos entre los que se ven; los horizontales de verdad (YouTube) no
+  // tienen marcas de redes.
+  const redesAplican = forma !== 'horizontal' || !!enForma.some((v) => datos?.redes?.verticales.includes(v.ruta))
+  // Un estado que ya no tiene videos (los arreglaste) es como ninguno. Sin redes aplicables, el estado elegido se ignora.
+  const enEstado = redesAplican && porEstado && datos?.redes ? enForma.filter((v) => estadoEnRedes(datos.redes!, v.ruta) === porEstado) : []
+  const enRejilla = enEstado.length ? enEstado : enForma
   // redes: los que se ven y ya están en todas las redes conectadas. Su archivo sobra en el disco.
-  const programados = vistos.filter((v) => datos?.redes?.programados?.includes(v.ruta))
+  const programados = enForma.filter((v) => datos?.redes?.programados?.includes(v.ruta))
   // redes: mientras Hermit sube a TikTok, su navegador se ve a la derecha (`ConNavegadorRedes`); al acabar la cola, se
   // esconde. Entre un video y el siguiente no se cierra. Si lo escondes tú, sigue escondido.
   const enNavegador = !!datos?.redes?.enNavegador
@@ -80,7 +84,7 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
               {(
                 [
                   ['vertical', 'Verticales', 'vertical', 'TikTok, Reels y Shorts'],
-                  ['horizontal', 'Horizontales', 'horizontal', 'YouTube y videos largos']
+                  ['horizontal', 'Horizontales', 'horizontal', 'YouTube y videos no verticales']
                 ] as const
               ).map(([f, nombre, icono, donde]) => (
                 <button key={f} className={forma === f ? 'on' : ''} aria-pressed={forma === f} title={`${nombre} · ${donde}`} onClick={() => setForma(f)}>
@@ -113,17 +117,20 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
           ))}
         </div>
       )}
-      <ResumenRedes marcas={datos?.redes} videos={vistos} estado={enEstado.length ? porEstado : null} onEstado={setPorEstado} onCambio={otraVuelta} /> {/* redes */}
+      {/* Las redes (TikTok, Instagram, Facebook y los Shorts de YouTube) llevan verticales y, en Facebook, cuadrados:
+          en «Horizontales» solo salen si hay alguno de esos entre los que se ven. */}
+      {redesAplican && <ResumenRedes marcas={datos?.redes} videos={enForma} estado={enEstado.length ? porEstado : null} onEstado={setPorEstado} onCambio={otraVuelta} />} {/* redes */}
       {/* La app que se vende aún no publica: sin marcas de redes, lo de redes no se dibuja; lo de YouTube se quita aquí. */}
       {ritmo && <Ritmos />}
-      <YoutubeLote videos={vistos} cardId={filtro} />
-      <CalendarioRedes marcas={datos?.redes} /> {/* redes */}
-      <CalendarioYoutube />
+      {/* La revisión y el calendario de YouTube son de los horizontales (videos largos): en la vista vertical no salen. */}
+      {forma !== 'vertical' && <YoutubeLote videos={vistos} cardId={filtro} />}
+      {redesAplican && <CalendarioRedes marcas={datos?.redes} />} {/* redes */}
+      {forma !== 'vertical' && <CalendarioYoutube />}
       {error && <p className="bad small">{error}</p>}
       {fallo && <p className="bad small">{fallo}</p>}
-      {!datos ? null : enForma.length ? (
+      {!datos ? null : enRejilla.length ? (
         // Por estilo, estado y forma, una rejilla nueva: empieza arriba y con la primera tanda.
-        <Rejilla key={`${filtro ?? ''}|${enEstado.length ? porEstado : ''}|${forma}`} items={enForma}>
+        <Rejilla key={`${filtro ?? ''}|${enEstado.length ? porEstado : ''}|${forma}`} items={enRejilla}>
           {(v) => (
             <VideoDe
               key={v.src}

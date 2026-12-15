@@ -109,6 +109,9 @@ export function MisPublicaciones({ cards, sessions }: { cards: Card[]; sessions:
   // null = cerrada; { pagina } = abierta, filtrada a esa página cuando se entra desde la barra de un post.
   const [verComentarios, setVerComentarios] = useState<{ pagina?: string } | null>(null)
   const [borradorAbierto, setBorradorAbierto] = useState<BorradorFB | null>(null)
+  const [nuevaAbierta, setNuevaAbierta] = useState(false)
+  // El filtro por página de Facebook: '' = todas; un id = solo los posts de esa página (los borradores aún no tienen página).
+  const [filtroPagina, setFiltroPagina] = useState('')
   const [verPapelera, setVerPapelera] = useState(false)
   const [listo, setListo] = useState(false)
   // La vista previa completa de un post que aún no salió (programada, fallida o sin programar): solo lectura.
@@ -212,6 +215,16 @@ export function MisPublicaciones({ cards, sessions }: { cards: Card[]; sessions:
     ...sueltas.map((p) => ({ tipo: 'suelto' as const, fecha: p.creado ?? p.cuando, post: p }))
   ].sort((a, b) => b.fecha - a.fecha)
 
+  // La página de cada pieza: la publicación la sabe por su card y el post suelto por la nube. Los borradores no
+  // tienen página hasta que se programan, así que solo salen en «Todas».
+  const paginaDeItem = (i: Item) => i.publicacion?.pagina ?? i.post?.pagina
+  const itemsVisibles = filtroPagina ? items.filter((i) => paginaDeItem(i) === filtroPagina) : items
+  const cuentaPagina = new Map<string, number>()
+  for (const i of items) {
+    const id = paginaDeItem(i)
+    if (id) cuentaPagina.set(id, (cuentaPagina.get(id) ?? 0) + 1)
+  }
+
   const total = items.length
   return (
     <Galeria
@@ -219,6 +232,11 @@ export function MisPublicaciones({ cards, sessions }: { cards: Card[]; sessions:
       cuenta={datos && listo ? `${total === 1 ? '1 publicación' : `${total} publicaciones`}, del más nuevo al más viejo.` : !error && 'Buscando las publicaciones…'}
       acciones={
         <>
+          {paginasLista.length > 0 && (
+            <button className="mis-ritmo" title="Escribir y programar una publicación a mano" onClick={() => setNuevaAbierta(true)}>
+              <Icono de="lapiz" /> Nueva publicación
+            </button>
+          )}
           {papelera.length > 0 && (
             <button className="mis-ritmo" title="Ver borradores eliminados" onClick={() => setVerPapelera(true)}>
               <Icono de="basura" /> Papelera ({papelera.length})
@@ -236,10 +254,26 @@ export function MisPublicaciones({ cards, sessions }: { cards: Card[]; sessions:
       {error && <p className="bad small">{error}</p>}
       {/* El calendario de posts de cada página de Facebook (su ritmo de 2 al día), como el de videos en «Mis videos». */}
       <CalendarioRedes marcas={datos?.redes} posts />
+      {/* El filtro por página: ver solo los posts de una página, o todas revueltas. */}
+      {paginas.size > 0 && (
+        <div className="programar-destinos">
+          <button className={`chip destino${filtroPagina === '' ? ' on' : ''}`} onClick={() => setFiltroPagina('')}>
+            Todas ({items.length})
+          </button>
+          {[...paginas].map(([id, nombre]) => (
+            <button key={id} className={`chip destino${filtroPagina === id ? ' on' : ''}`} title={filtroPagina === id ? 'Quitar el filtro' : `Ver solo los posts de ${nombre}`} onClick={() => setFiltroPagina((f) => (f === id ? '' : id))}>
+              {nombre}
+              {cuentaPagina.get(id) ? ` (${cuentaPagina.get(id)})` : ''}
+            </button>
+          ))}
+        </div>
+      )}
       {!datos || !listo ? null : !total ? (
         <p className="estilo-vacio">Aún no hay publicaciones. Pide una a la card «Publicación para Facebook» o programa una ya hecha.</p>
+      ) : !itemsVisibles.length ? (
+        <p className="estilo-vacio">Esta página aún no tiene publicaciones.</p>
       ) : (
-        <Rejilla clase="videos publicaciones" items={items}>
+        <Rejilla clase="videos publicaciones" items={itemsVisibles}>
           {(item) => {
             if (item.tipo === 'borrador' && item.borrador) {
               return <BorradorCard key={item.borrador.id} borrador={item.borrador} pagina={primeraPagina} onProgramar={() => setBorradorAbierto(item.borrador!)} onCambio={() => dispatchEvent(new Event('hermit-redes'))} />
@@ -256,16 +290,20 @@ export function MisPublicaciones({ cards, sessions }: { cards: Card[]; sessions:
           }}
         </Rejilla>
       )}
-      {borradorAbierto && paginasLista.length > 0 && (
+      {(borradorAbierto || nuevaAbierta) && paginasLista.length > 0 && (
         <NuevaPublicacion
           paginas={paginasLista}
           imagenes={datos ? deTipo(datos.piezas, 'imagen').slice(0, 60) : []}
-          borrador={borradorAbierto}
-          onClose={() => setBorradorAbierto(null)}
+          borrador={borradorAbierto ?? undefined}
+          onClose={() => {
+            setBorradorAbierto(null)
+            setNuevaAbierta(false)
+          }}
           onHecho={async () => {
             // El borrador ya se programó/publicó: se consume del todo, no va a la papelera (eso es para los que el usuario descarta).
             if (borradorAbierto) await api(`/api/redes/facebook/borradores/${borradorAbierto.id}`, { definitivo: true }).catch(() => {})
             setBorradorAbierto(null)
+            setNuevaAbierta(false)
             dispatchEvent(new Event('hermit-redes'))
           }}
         />
@@ -340,6 +378,8 @@ function PostSuelto({ post, pagina, comentarios, cargando, onVerComentarios, onV
   const [quitando, setQuitando] = useState(false)
   const [fallo, setFallo] = useState('')
   const imagen = post.foto ? `/api/redes/facebook/fotos/${post.foto}?previa` : undefined
+  // La tarjeta usa la versión de 400px (`?previa`); la vista previa completa del ojo pide la foto entera.
+  const imagenFull = post.foto ? `/api/redes/facebook/fotos/${post.foto}` : undefined
   const enlace = enlaceFacebook(post)
   const insignia = post.estado === 'publicado' ? 'hecho' : post.estado === 'error' ? 'mal' : 'falta'
   const texto = post.estado === 'publicado' ? 'Publicada' : post.estado === 'error' ? 'Falló' : 'Programada'
@@ -384,7 +424,7 @@ function PostSuelto({ post, pagina, comentarios, cargando, onVerComentarios, onV
             {post.estado === 'publicado' && <span className="publicacion-fecha">{fecha(post.cuando)}</span>}
             {/* «Ver post» ya está en la esquina de la previa; aquí solo queda lo que no se repite. */}
             {post.estado !== 'publicado' && (
-              <button className="publicacion-accion" title="Ver la vista previa completa" onClick={() => onVer({ pagina: pagina ?? { nombre: 'Tu página' }, contenido: post.texto, imagen, enlace: post.link, cuando: fecha(post.cuando), pie: `${pagina?.nombre ?? 'Tu página'} · ${texto}` })}>
+              <button className="publicacion-accion" title="Ver la vista previa completa" onClick={() => onVer({ pagina: pagina ?? { nombre: 'Tu página' }, contenido: post.texto, imagen: imagenFull ?? imagen, enlace: post.link, cuando: fecha(post.cuando), pie: `${pagina?.nombre ?? 'Tu página'} · ${texto}` })}>
                 <Icono de="ojo" />
               </button>
             )}
@@ -473,6 +513,12 @@ function PublicacionDe({ publicacion, post, pagina, comentarios, cargando, onVer
     : publicacion.portada
       ? `/api/piezas/archivo?ruta=${encodeURIComponent(publicacion.portada)}&previa&t=${Math.round(publicacion.t)}`
       : undefined
+  // La tarjeta usa la versión de 400px (`?previa`); la vista previa completa del ojo pide la imagen entera.
+  const imagenFull = post?.foto
+    ? `/api/redes/facebook/fotos/${post.foto}`
+    : publicacion.portada
+      ? `/api/piezas/archivo?ruta=${encodeURIComponent(publicacion.portada)}&t=${Math.round(publicacion.t)}`
+      : undefined
   const contenido = post?.texto ?? publicacion.texto
   const enlace = post?.link
   const enlacePost = post ? enlaceFacebook(post) : undefined
@@ -544,7 +590,7 @@ function PublicacionDe({ publicacion, post, pagina, comentarios, cargando, onVer
               <button
                 className="publicacion-accion"
                 title="Ver la vista previa completa"
-                onClick={() => onVer({ pagina: pagina ?? { nombre: 'Tu página' }, contenido, imagen, enlace, cuando: cuando ? fecha(cuando) : dia(publicacion.t), pie: `${pagina?.nombre ?? 'Tu página'} · ${texto}` })}
+                onClick={() => onVer({ pagina: pagina ?? { nombre: 'Tu página' }, contenido, imagen: imagenFull ?? imagen, enlace, cuando: cuando ? fecha(cuando) : dia(publicacion.t), pie: `${pagina?.nombre ?? 'Tu página'} · ${texto}` })}
               >
                 <Icono de="ojo" />
               </button>
@@ -604,6 +650,9 @@ function NuevaPublicacion({ paginas, imagenes, borrador, onClose, onHecho }: { p
     return () => removeEventListener('keydown', onKey)
   })
 
+  // La imagen se sube tal cual: si es más alta que 4:5, Facebook la enseña con su propio recorte, como siempre.
+  // Las versiones para Facebook se generan ya en 1:1 (card «Publicación para Facebook» o skill imagenes,
+  // `Formato: 1:1`), no se adaptan aquí.
   function elegirArchivo(f: File | null) {
     setArchivo(f)
     setVista((v) => {
@@ -676,7 +725,9 @@ function NuevaPublicacion({ paginas, imagenes, borrador, onClose, onHecho }: { p
     }
   }
 
-  const listos = sel.size > 0 && [...sel].some((id) => textos[id]?.trim())
+  // Basta una página elegida y algo que publicar: texto, enlace o imagen (una foto puede salir sin texto).
+  const hayAlgo = archivo !== null || !!borrador?.foto || !!link.trim() || [...sel].some((id) => textos[id]?.trim())
+  const listos = sel.size > 0 && hayAlgo
   // La vista previa muestra la página cuyo texto se está escribiendo (el post es el mismo formato en todas).
   const paginaVista = paginas.find((p) => p.id === paginaTexto) ?? paginas.find((p) => sel.has(p.id))
   // La imagen que se ve: la subida ahora, o la del borrador de la card.
@@ -690,7 +741,7 @@ function NuevaPublicacion({ paginas, imagenes, borrador, onClose, onHecho }: { p
             <div className="publicacion-form">
               {!borrador && <p className="muted small">Escribe el post, elige las páginas y cada una lo suelta en su siguiente hueco libre del ritmo. Sale a su hora aunque Hermit esté apagado.</p>}
               <div className="publicacion-campo">
-                <span className="publicacion-rotulo">Texto{sel.size > 1 ? ` de ${paginas.find((p) => p.id === paginaTexto)?.nombre ?? ''}` : ''}</span>
+                <span className="publicacion-rotulo">Texto{(archivo || link.trim() || borrador?.foto) && ![...sel].some((id) => textos[id]?.trim()) ? ' (opcional: ya va la imagen o el enlace)' : sel.size > 1 ? ` de ${paginas.find((p) => p.id === paginaTexto)?.nombre ?? ''}` : ''}</span>
                 {sel.size > 1 && (
                   <div className="programar-destinos">
                     <span className="muted small">Para:</span>

@@ -199,10 +199,10 @@ function cardsVisibles(): Card[] {
 // Las imágenes que el panel de etapas enseña en rejilla, en pequeño. También las usan las galerías y las tarjetas de
 // «Mis publicaciones», para no bajar una foto de varios MB a un cuadro de 300 px.
 const { miniatura, cuadro, previa: fotoPrevia } = miniaturas(join(APP, 'data', 'miniaturas')) // panel de etapas
-// Publicar los videos verticales terminados en TikTok e Instagram (y en las redes que se sumen), y los largos en YouTube.
-// La app que se vende aún no publica.
-const publicar = redes(APP, sessions, cards, broadcast, miniatura, fotoPrevia) // redes
+// Publicar los videos verticales terminados en TikTok, Instagram, Facebook y YouTube Shorts, y los largos en YouTube.
+// La app que se vende aún no publica. El canal de YouTube se conecta una vez (aquí abajo) y las dos cosas lo comparten.
 const subirLargos = youtube(APP, sessions, cards, `http://127.0.0.1:${PORT}/api/youtube/oauth`, undefined, () => modelos)
+const publicar = redes(APP, sessions, cards, broadcast, miniatura, fotoPrevia, subirLargos?.lectura) // redes
 
 // Cada card de estilo enseña su último video terminado o su última imagen, en pequeño.
 const previa = previas(join(APP, 'data', 'previas'), cards, sessions) // previas de las cards

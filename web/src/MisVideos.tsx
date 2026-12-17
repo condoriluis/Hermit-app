@@ -183,6 +183,22 @@ export function MisVideos({ cards, sessions, estilo, onEstilo }: { cards: Card[]
 export function VideoDe({ video, onVer, insignia, estilo }: { video: VideoHecho; onVer(): void; insignia?: ReactNode; estilo?: Card }) {
   const { sessionId } = video
   const [borrar, setBorrar] = useState(false)
+  const [abriendo, setAbriendo] = useState(false)
+  const [falloRecorte, setFalloRecorte] = useState('')
+
+  /** «Recortar»: abre el hilo del video (lo crea si es de un chat que no era de su estilo) en su pestaña Video, donde
+   *  la línea de tiempo deja quitar el ruido de cada clip y poner transiciones. */
+  async function abrirRecortes() {
+    setAbriendo(true)
+    setFalloRecorte('')
+    try {
+      const r = await api<{ id: string }>('/api/recortes/hilo', { ruta: video.ruta, cardId: video.cardId })
+      location.hash = `/s/${r.id}/${encodeURIComponent(video.archivo)}`
+    } catch (e) {
+      setFalloRecorte(e instanceof Error ? e.message : String(e))
+      setAbriendo(false)
+    }
+  }
   return (
     <div className="pieza-card">
       <button className="pieza-borrar" title="Borrar este video" onClick={() => setBorrar(true)}>
@@ -243,6 +259,13 @@ export function VideoDe({ video, onVer, insignia, estilo }: { video: VideoHecho;
       </button>
       {/* YouTube solo programa horizontales: un vertical no lleva el botón. */}
       {!video.vertical && <YoutubeBoton video={{ cardId: video.cardId, ruta: video.ruta, titulo: video.titulo }} chico />}
+      {/* Los videos de clips (frutinovela y afines) se recortan en la línea de tiempo de su pestaña Video. */}
+      {video.recortable && (
+        <button className="ghost small recortar-btn" disabled={abriendo} title="Quitar el ruido de cada clip y elegir transiciones, en la línea de tiempo de su hilo" onClick={() => void abrirRecortes()}>
+          {abriendo ? 'Abriendo…' : 'Recortar'}
+        </button>
+      )}
+      {falloRecorte && <p className="bad small recortar-btn">{falloRecorte}</p>}
     </div>
   )
 }

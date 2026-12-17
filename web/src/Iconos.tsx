@@ -21,6 +21,11 @@ const TRAZOS = {
   cuadrada: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'],
   reabrir: ['M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8', 'M3 3v5h5'],
   hilo: ['M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'],
+  tijera: ['M6 3a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M6 15a3 3 0 1 0 0 6 3 3 0 0 0 0-6z', 'M20 4 8.12 15.88', 'M14.47 14.48 20 20', 'M8.12 8.12 12 12'],
+  // Las tijeras de la línea de tiempo: el clip partido por la marca — C de esquinas cuadradas, como en CapCut.
+  corte: ['M5 4h6v16H5', 'M19 4H13v16h6'],
+  corteIzq: ['M10 4h6v16h-6'],
+  corteDer: ['M15 4H9v16h6'],
   cerrar: ['M18 6 6 18', 'm6 6 12 12'],
   // Comunidad
   pulgar: ['M7 10v12', 'M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z'],
@@ -107,6 +112,20 @@ const TRAZOS = {
   alerta: ['m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3', 'M12 9v4', 'M12 17h.01'],
   escudo: ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 'm9 12 2 2 4-4'],
   informacion: ['M12 11v5', 'M12 8h.01', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z'],
+  // Controles de la línea de tiempo (F1): deshacer/rehacer, imán de snap y atajos de teclado.
+  deshacer: ['M3 7v6h6', 'M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13'],
+  rehacer: ['M21 7v6h-6', 'M3 17a9 9 0 0 1 9-9 9 9 0 0 1 6 2.3l3 2.7'],
+  iman: ['M6 4v7a6 6 0 0 0 12 0V4', 'M6 4h3v7a3 3 0 0 0 6 0V4h3', 'M6 8h3', 'M15 8h3'],
+  teclado: ['M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z', 'M6 10h.01', 'M10 10h.01', 'M14 10h.01', 'M18 10h.01', 'M8 14h8'],
+  // F3: bloqueo/ocultar pista, duplicar, congelar fotograma, reversa, velocidad y keyframe.
+  candado: ['M7 11V7a5 5 0 0 1 10 0v4', 'M5 11h14v10H5z'],
+  candadoAbierto: ['M7 11V7a5 5 0 0 1 9.9-1', 'M5 11h14v10H5z'],
+  ojoOff: ['m2 2 20 20', 'M6.71 6.71C4.42 8.26 2.78 10.22 2.06 12c1.27 2.9 4.83 6 9.94 6 1.78 0 3.4-.38 4.82-1.01', 'M10.73 5.08A10.4 10.4 0 0 1 12 5c5.11 0 8.67 3.1 9.94 6a10.7 10.7 0 0 1-2.29 3.29'],
+  duplicar: ['M8 8h12v12H8z', 'M16 8V4H4v12h4'],
+  congelar: ['M12 2v20', 'M2 12h20', 'm4.93 4.93 14.14 14.14', 'm19.07 4.93-14.14 14.14'],
+  reversa: ['M3 12a9 9 0 1 0 3-6.7L3 8', 'M3 3v5h5'],
+  rombo: ['M12 3 21 12 12 21 3 12Z'],
+  texto: ['M4 7V4h16v3', 'M9 20h6', 'M12 4v16'],
 }
 
 export type NombreIcono = keyof typeof TRAZOS

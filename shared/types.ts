@@ -119,6 +119,8 @@ export interface VideoHecho {
   /** Un clic lo reproduce en grande, aunque tenga hilo: los videos de una imagen (`<nombre>-video.mp4`) no los armó
    *  el hilo de su carpeta —el de la imagen—, así que abrirlo no enseñaría este video. */
   preview?: boolean
+  /** Es el video armado de clips (`clips/esc-*.mp4`): se puede recortar y unir a mano desde «Mis videos». */
+  recortable?: boolean
 }
 
 /**
@@ -1510,6 +1512,8 @@ export type ServerPush =
   | { type: 'envivo'; vivo: VivoEstado | null }
   /** Clips en vivo: frases nuevas de la transcripción, desde el índice `desde` de la lista. */
   | { type: 'envivo-texto'; desde: number; segmentos: VivoSegmento[] }
+  /** Editor de clips (F6): el agente o el servidor actualizó la línea de tiempo o el estado de render. */
+  | { type: 'recortes'; proyecto: string; evento: 'timeline' | 'render'; estado?: { estado: string; progreso?: number; etapa?: string; codigo?: number } }
 
 /**
  * Una fuente del radar (`server/radar/fuentes.ts`), como se guarda en `data/radar/fuentes.json`. `pagina` es una página

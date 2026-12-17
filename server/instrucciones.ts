@@ -4,6 +4,7 @@ import type { SkillRef } from './agent.ts'
 import { OPCIONES } from './claude.ts'
 import { mcpVoz } from './voz/index.ts'
 import { mcpFlow } from './flow/index.ts'
+import { mcpEditor } from './editor/index.ts'
 import { navegadorAgente, USA_EL_NAVEGADOR } from './navegador-agente.ts'
 import { SKILLS } from './skills.ts'
 
@@ -41,7 +42,7 @@ interface McpLocal {
  * dentro del servidor de Hermit: como con Codex, solo llegan a Claude.
  */
 export function mcpHermit(lote?: boolean, hilo?: string): Record<string, McpLocal> {
-  const todos = { ...navegadorAgente(lote, hilo), ...mcpVoz(), ...mcpFlow(hilo) } as Record<string, { command: string; args?: string[]; env?: Record<string, string | undefined> }>
+  const todos = { ...navegadorAgente(lote, hilo), ...mcpVoz(), ...mcpFlow(hilo), ...mcpEditor(hilo) } as Record<string, { command: string; args?: string[]; env?: Record<string, string | undefined> }>
   return Object.fromEntries(
     Object.entries(todos).map(([nombre, s]) => [
       nombre,

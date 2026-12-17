@@ -159,6 +159,13 @@ referencias.
    sigue mal, déjalo y díselo al usuario. Al final,
    `node <base>/scripts/comprobar.mjs out/<estilo>-<nombre>.mp4 --duracion <s> --fps 30 --tamano <1080x1920 o
    1920x1080>`. Listo cuando pasa y cada escena dice lo del guion.
+   **Recortes a mano.** El usuario puede recortar los clips él mismo desde «Mis videos» → «Recortar»: sus ajustes
+   viven en `recortes.json` de la carpeta del proyecto —por clip, `desde` (segundos del inicio a quitar), `hasta`
+   (fin absoluto; sin él, el corte automático de arriba) y `transicion` (un nombre de `TRANSICIONES` en
+   `unir.py`, para el borde con el siguiente clip)— y el botón «Rearmar» corre otra vez este mismo `unir.py`, que
+   los aplica y rehace subtítulos, TTS y portada con los tiempos nuevos. Si te piden «quitar el ruido del
+   principio del clip 3» y no hay editor a mano, el mismo efecto es escribir ese `recortes.json` (o pasar
+   `--hasta`/editar y correr `unir.py`); nunca regeneres el clip por un ruido de arranque.
 8. **Portada.** Según [`PORTADA.md`](PORTADA.md): el personaje del conflicto, grande y con la cara del momento más
    fuerte, y de 2 a 5 palabras del drama. Van tres cuadros del video de referencia, para que sea el mismo elenco.
    En vertical va de primer fotograma (`portada.mjs`). En horizontal, `portada.png` es la miniatura de YouTube. Lo

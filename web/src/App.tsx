@@ -137,6 +137,7 @@ export function App() {
         // Clips en vivo: el estado del live y las frases nuevas de su transcripción, donde esté la página.
         if (push.type === 'envivo') dispatchEvent(new CustomEvent('hermit-envivo', { detail: push.vivo })) // clips en vivo
         if (push.type === 'envivo-texto') dispatchEvent(new CustomEvent('hermit-envivo-texto', { detail: push })) // clips en vivo
+        if (push.type === 'recortes') dispatchEvent(new CustomEvent('hermit-recortes', { detail: push })) // editor de clips (F6)
         if (push.type === 'redes') {
           dispatchEvent(new CustomEvent('hermit-redes', { detail: push.aviso }))
           if (push.borrador) dispatchEvent(new CustomEvent('hermit-borrador', { detail: push.borrador.pasos })) // el agente escribe posts de Facebook

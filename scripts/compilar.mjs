@@ -138,6 +138,7 @@ cpSync(join(REPO, 'server', 'motor-pagina.jsx'), join(APP, 'server', 'motor-pagi
 cpSync(join(REPO, 'server', 'mcp.mjs'), join(APP, 'server', 'mcp.mjs'))
 cpSync(join(REPO, 'server', 'voz', 'mcp.mjs'), join(APP, 'server', 'voz', 'mcp.mjs'))
 cpSync(join(REPO, 'server', 'flow', 'mcp.mjs'), join(APP, 'server', 'flow', 'mcp.mjs'))
+cpSync(join(REPO, 'server', 'editor', 'mcp.mjs'), join(APP, 'server', 'editor', 'mcp.mjs'))
 // El que lanza Playwright MCP a demanda, igual.
 cpSync(join(REPO, 'server', 'navegador-mcp.mjs'), join(APP, 'server', 'navegador-mcp.mjs'))
 // El puente con el SDK de Cursor: server/cursor.ts lo copia junto al SDK que se baja y lo corre con el Node de Hermit.

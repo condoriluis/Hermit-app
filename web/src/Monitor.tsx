@@ -333,7 +333,7 @@ export type MonitorDeVideo = ReturnType<typeof useMonitor>
  * dice de la escena en curso; `antes` y `despues` saltan de escena; `vertical`, la forma si el motor aún no la dijo. Lo de
  * cada estilo (`children`) va en el transporte.
  */
-export function Monitor({ m, escena, antes, despues, vertical, label, children }: { m: MonitorDeVideo; escena?: ReactNode; antes?(): void; despues?(): void; vertical?: boolean; label?: string; children?: ReactNode }) {
+export function Monitor({ m, escena, antes, despues, vertical, label, inspector, ocultarSelector, children }: { m: MonitorDeVideo; escena?: ReactNode; antes?(): void; despues?(): void; vertical?: boolean; label?: string; inspector?: ReactNode; ocultarSelector?: boolean; children?: ReactNode }) {
   const { modo, info, render } = m
   // La forma del video: la que dice el motor o el render; si aún no la dijo, la del estilo o la del render guardado.
   const ratio = info?.ancho && info.alto ? info.ancho / info.alto : (vertical ?? render?.vertical) ? 9 / 16 : 16 / 9
@@ -445,7 +445,7 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
   }, [flotante, ratio])
 
   return (
-    <section className="estudio-centro estudio-video" style={m.visible ? undefined : { display: 'none' }} aria-label={label}>
+    <section className={`estudio-centro estudio-video${inspector ? ' estudio-video-clips' : ''}`} style={m.visible ? undefined : { display: 'none' }} aria-label={label}>
       <div
         ref={marcoFlotante}
         className={`monitor-marco${flotante ? ' flotante' : ''}`}
@@ -527,8 +527,8 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
         <Reloj m={m} />
         <span className="transporte-escena small">{escena}</span>
         {children}
-        {/* El render solo se elige si lo hay: lo normal es verlo en vivo. */}
-        {render && m.url && (
+        {/* El render solo se elige si lo hay (y si el editor unificado no muestra ya su propio selector). */}
+        {!ocultarSelector && render && m.url && (
           <Segmento
             label="Qué se ve"
             valor={modo === 'render' ? 'render' : 'vivo'}
@@ -574,6 +574,11 @@ export function Monitor({ m, escena, antes, despues, vertical, label, children }
         <button type="button" className="monitor-hueco" onClick={cerrarFlote}>
           El video está en la ventana flotante · tócalo para devolverlo
         </button>
+      )}
+      {inspector && (
+        <aside className="rec-inspector" aria-label="Inspector de propiedades">
+          {inspector}
+        </aside>
       )}
     </section>
   )

@@ -230,6 +230,30 @@ export class Sessions {
     this.save(meta)
   }
 
+  /**
+   * El hilo pasa a otra card y carpeta: el video que un chat de otra card hizo (una frutinovela pedida en «Nuevo
+   * estilo») se adopta por el estilo que le toca, y su pestaña Video amanece con sus etapas. Conserva su historial.
+   */
+  adoptar(id: string, input: { cardId: string; cwd: string; carpeta?: string; title?: string }) {
+    const meta = this.metas.get(id)
+    if (!meta) return
+    Object.assign(meta, input)
+    this.save(meta)
+  }
+
+  /** El primer hilo cuyo historial menciona la ruta (el chat que trabajó ese proyecto desde otra card). */
+  buscaEnHistorial(...agujas: string[]): string | undefined {
+    for (const meta of this.metas.values()) {
+      try {
+        const txt = readFileSync(join(this.dir, `${meta.id}.jsonl`), 'utf8')
+        if (agujas.some((a) => txt.includes(a))) return meta.id
+      } catch {
+        // sin historial legible: no es el que lo hizo
+      }
+    }
+    return undefined
+  }
+
   /** Si hay un agente trabajando, en su turno o en segundo plano. Reiniciar el servidor lo cortaría. */
   anyRunning(): boolean {
     return [...this.metas.values()].some((m) => m.running || m.background?.length)

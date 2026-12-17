@@ -412,12 +412,12 @@ export function imagenPieza(cards: Card[], sessions: Sessions, ruta: string): Im
 
 /** Si el archivo está dentro de las carpetas de una card que produce piezas (o de sus `videosExtra`): lo único que se
  *  sirve y se borra. */
-function enPiezas(cards: Card[], file: string): boolean {
+export function enPiezas(cards: Card[], file: string): boolean {
   return cards.some((c) => !!c.produce && [...carpetasDe(c), ...(c.videosExtra ? [c.videosExtra] : [])].some((f) => file.startsWith(f + sep)))
 }
 
 /** Si un agente trabaja en la carpeta del archivo: hasta que termine, no se borra. */
-function trabajaEnPieza(cards: Card[], sessions: Sessions, ruta: string): boolean {
+export function trabajaEnPieza(cards: Card[], sessions: Sessions, ruta: string): boolean {
   const productoras = new Set(cards.filter((c) => c.produce).map((c) => c.id))
   return sessions.list().some((s) => {
     const rel = relative(resolve(folderOf(s)), ruta)
@@ -440,6 +440,8 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
   const videos: VideoHecho[] = []
   for (const folder of carpetasDe(card)) {
     const hilo = hilos.get(folder)
+    // Los videos de clips (`clips/esc-*.mp4`) se recortan a mano desde «Mis videos» (`/api/recortes`).
+    const recortable = !!card.clips && existsSync(join(folder, 'clips'))
     for (const a of terminados(card, folder)) {
       const file = join(folder, a.ruta)
       const h = huella(file)
@@ -459,7 +461,8 @@ export function videosDe(card: Card, sessions: Sessions): VideoHecho[] {
         sessionId: hilo?.id,
         cardId: card.id,
         vertical: esVertical(file, a.t),
-        portada: portada ? join(folder, portada.ruta) : undefined
+        portada: portada ? join(folder, portada.ruta) : undefined,
+        recortable
       })
     }
   }

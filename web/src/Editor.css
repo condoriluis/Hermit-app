@@ -28,6 +28,30 @@
 .previa-fundido::after { content: ''; position: absolute; inset: 0; background: var(--bg); animation: entrada-fade 1.6s steps(5) infinite; }
 @keyframes entrada-fade { 0% { opacity: 0.95; } 100% { opacity: 0.1; } }
 
+/* Las transiciones de las uniones de clips: el clip B (en acento) entra sobre el A según el efecto, en ciclo. */
+.trans-previa::before { background: var(--panel-2); }
+.trans-previa::after { content: ''; position: absolute; inset: 0; background: color-mix(in srgb, var(--accent) 45%, var(--panel-2)); }
+.previa-trans-corte::after { opacity: 0; }
+.previa-trans-fade::after { animation: trans-fade 1.8s ease-in-out infinite; }
+@keyframes trans-fade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+.previa-trans-fadeblack::after { background: var(--bg); animation: trans-fade 1.8s ease-in-out infinite; }
+.previa-trans-slideleft::after { animation: trans-slide 2s ease-in-out infinite; }
+@keyframes trans-slide { 0% { transform: translateX(102%); } 45%, 55% { transform: translateX(0); } 100% { transform: translateX(-102%); } }
+.previa-trans-dissolve::after { animation: trans-dissolve 1.4s steps(5) infinite; }
+@keyframes trans-dissolve { 0%, 100% { opacity: 0; } 20% { opacity: 0.85; } 40% { opacity: 0.4; } 60% { opacity: 0.7; } 80% { opacity: 0.25; } }
+.previa-trans-fadewhite::after { background: var(--text); animation: trans-fade 1.8s ease-in-out infinite; }
+.previa-trans-slideright::after { animation: trans-slider 2s ease-in-out infinite; }
+@keyframes trans-slider { 0% { transform: translateX(-102%); } 45%, 55% { transform: translateX(0); } 100% { transform: translateX(102%); } }
+.previa-trans-slideup::after { animation: trans-slideu 2s ease-in-out infinite; }
+@keyframes trans-slideu { 0% { transform: translateY(102%); } 45%, 55% { transform: translateY(0); } 100% { transform: translateY(-102%); } }
+.previa-trans-slidedown::after { animation: trans-slided 2s ease-in-out infinite; }
+@keyframes trans-slided { 0% { transform: translateY(-102%); } 45%, 55% { transform: translateY(0); } 100% { transform: translateY(102%); } }
+.previa-trans-circleopen::after, .previa-trans-circleclose::after { border-radius: 50%; animation: trans-circ 1.8s ease-in-out infinite; }
+@keyframes trans-circ { 0%, 100% { transform: scale(0.15); opacity: 0.4; } 50% { transform: scale(1.2); opacity: 1; } }
+.previa-trans-pixelize::after { animation: trans-dissolve 0.9s steps(3) infinite; }
+.previa-trans-radial::after { animation: trans-rad 1.8s linear infinite; }
+@keyframes trans-rad { 0% { clip-path: polygon(50% 50%, 50% 0, 50% 0); } 50% { clip-path: polygon(50% 50%, 50% 0, 100% 100%, 0 100%); } 100% { clip-path: polygon(50% 50%, 50% 0, 100% 0, 100% 100%, 0 100%, 0 0); } }
+
 /* La miniatura de una escena sin su cuadro renderizado: su primer cuadro, dibujado aquí. Su texto crece con él (cqw). */
 .cuadro { position: relative; container-type: inline-size; aspect-ratio: 16 / 9; display: grid; place-items: center; overflow: hidden; border-radius: 6px; background: var(--bg); border: 1px solid var(--line); }
 .cuadro-clip { color: var(--muted); display: grid; place-items: center; }

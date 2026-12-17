@@ -120,26 +120,60 @@ export function ArticulosOpciones() {
   const [extras, setExtras] = useState<{ n: string; v: string }[]>([])
   // La fila nueva del cuerpo: vive fuera del JSON hasta que tenga nombre y dato, y ahí pasa a formar parte de él.
   const [filaNueva, setFilaNueva] = useState<FilaCuerpo | null>(null)
+  const [probando, setProbando] = useState(false)
+  const [prueba, setPrueba] = useState<{ ok: boolean; texto: string } | null>(null)
+  // Marcadores «depuestos» por un valor fijo: el JSON solo guarda uno u otro, así que el marcador se recuerda aquí
+  // mientras el fijo esté puesto y vuelve a la fila si el fijo se vacía.
+  const [marcadores, setMarcadores] = useState<Record<string, string>>({})
+
+  /** Llena el formulario con la config que devuelve el servidor (al cargar y tras guardar). */
+  const llenar = (c: ArticulosConfig) => {
+    setConfig(c)
+    const av = avanzadoDe(c)
+    setD({
+      apiUrl: c.apiUrl ?? '',
+      apiKey: c.apiKey ?? '',
+      authHeader: c.authHeader ?? '',
+      endpoint: c.endpoint ?? '',
+      status: c.status ?? 'DRAFT',
+      avanzado: Object.keys(av).length ? JSON.stringify(av, null, 2) : '',
+      cloudName: c.cloudinary?.cloudName ?? '',
+      cloudKey: c.cloudinary?.apiKey ?? '',
+      cloudSecret: c.cloudinary?.apiSecret ?? '',
+      folder: c.cloudinary?.folder ?? 'articulos'
+    })
+    setExtras(Object.entries(c.headers ?? {}).map(([n, v]) => ({ n, v })))
+  }
 
   useEffect(() => {
-    api<ArticulosConfig>('/api/articulos/config').then((c) => {
-      setConfig(c)
-      const av = avanzadoDe(c)
-      setD({
-        apiUrl: c.apiUrl ?? '',
-        apiKey: c.apiKey ?? '',
-        authHeader: c.authHeader ?? '',
-        endpoint: c.endpoint ?? '',
-        status: c.status ?? 'DRAFT',
-        avanzado: Object.keys(av).length ? JSON.stringify(av, null, 2) : '',
-        cloudName: c.cloudinary?.cloudName ?? '',
-        cloudKey: c.cloudinary?.apiKey ?? '',
-        cloudSecret: c.cloudinary?.apiSecret ?? '',
-        folder: c.cloudinary?.folder ?? 'articulos'
-      })
-      setExtras(Object.entries(c.headers ?? {}).map(([n, v]) => ({ n, v })))
-    }, (e) => setError(e.message))
+    api<ArticulosConfig>('/api/articulos/config').then(llenar, (e) => setError(e.message))
   }, [])
+
+  // La prueba vale para los valores de ahora: si cambian, el resultado viejo ya no aplica.
+  useEffect(() => setPrueba(null), [d.apiUrl, d.apiKey, d.authHeader, d.endpoint, extras])
+
+  /** Pregunta al servidor si la conexión del formulario responde, sin guardar ni publicar nada. */
+  const probar = () => {
+    setError('')
+    setPrueba(null)
+    setProbando(true)
+    const dePrueba: Record<string, string> = {}
+    for (const { n, v } of extras) {
+      const nombre = n.trim()
+      const valor = v.trim()
+      if (nombre && valor) dePrueba[nombre] = valor
+    }
+    api<{ ok: boolean; detalle: string }>('/api/articulos/probar', {
+      apiUrl: d.apiUrl,
+      apiKey: d.apiKey,
+      authHeader: d.authHeader.trim() || undefined,
+      endpoint: d.endpoint.trim() || undefined,
+      headers: Object.keys(dePrueba).length ? dePrueba : undefined
+    })
+      .then((r) => setPrueba({ ok: r.ok, texto: r.detalle }))
+      .catch((e) => setPrueba({ ok: false, texto: e.message }))
+      .finally(() => setProbando(false))
+  }
 
   function guardar() {
     setError('')
@@ -155,6 +189,10 @@ export function ArticulosOpciones() {
       }
       if (!av || typeof av !== 'object' || Array.isArray(av)) {
         setError('Los ajustes avanzados deben ser un objeto JSON ({ ... }).')
+        return
+      }
+      if (Array.isArray(av.cuerpo)) {
+        setError('«cuerpo» debe ser un objeto de campos o texto, no una lista: la lista se perdería al guardar.')
         return
       }
     }
@@ -188,7 +226,12 @@ export function ArticulosOpciones() {
     }
     setOcupado(true)
     api<ArticulosConfig>('/api/articulos/config', body)
-      .then((c) => (setConfig(c), setAbierto(false)))
+      .then((c) => {
+        llenar(c)
+        setPestana('form')
+        setFilaNueva(null)
+        setAbierto(false)
+      })
       .catch((e) => setError(e.message))
       .finally(() => setOcupado(false))
   }
@@ -218,22 +261,31 @@ export function ArticulosOpciones() {
   const cuerpoObj = cuerpo && typeof cuerpo === 'object' && !Array.isArray(cuerpo) ? (cuerpo as Record<string, unknown>) : {}
   const esMarcador = (v: unknown) => typeof v === 'string' && /^\{\{\s*[\w-]+\s*\}\}$/.test(v.trim())
   const filas: FilaCuerpo[] = []
-  const restoCuerpo: Record<string, unknown> = {}
   for (const [nombre, v] of Object.entries(cuerpoObj)) {
-    if (typeof v === 'string') filas.push(esMarcador(v) ? { nombre, marcador: v.trim().replace(/^\{\{|\}\}$/g, '').trim(), fijo: '' } : { nombre, marcador: '', fijo: v })
-    else restoCuerpo[nombre] = v
+    // Un valor que no es texto (número, lista, objeto) se muestra como JSON en «o valor»: si no, el campo desaparecería
+    // del formulario en cuanto se escribiera — `valorFijo` lo guarda con su tipo real y `JSON.stringify` lo devuelve.
+    if (typeof v === 'string') filas.push(esMarcador(v) ? { nombre, marcador: v.trim().replace(/^\{\{|\}\}$/g, '').trim(), fijo: '' } : { nombre, marcador: marcadores[nombre] ?? '', fijo: v })
+    else filas.push({ nombre, marcador: marcadores[nombre] ?? '', fijo: JSON.stringify(v) })
   }
   // Sin plantilla propia se muestran los campos clásicos: editarlos materializa el cuerpo completo.
   const filasBase = avObj?.cuerpo === undefined ? FILAS_CLASICAS : filas
   const ponerFilas = (nuevas: FilaCuerpo[]) => {
-    const nuevo: Record<string, unknown> = { ...restoCuerpo }
+    const nuevo: Record<string, unknown> = {}
+    const siguientes: Record<string, string> = {}
     for (const f of nuevas) {
       const n = f.nombre.trim()
+      if (!n) continue
       const fijo = f.fijo?.trim()
       const m = f.marcador.trim()
-      if (n && fijo) nuevo[n] = valorFijo(fijo)
-      else if (n && m) nuevo[n] = `{{${m}}}`
+      if (fijo) {
+        // El valor fijo gana en el JSON, pero el marcador queda recordado en `siguientes` por si el fijo se vacía.
+        nuevo[n] = valorFijo(fijo)
+        if (m) siguientes[n] = m
+      } else if (m) {
+        nuevo[n] = `{{${m}}}`
+      }
     }
+    setMarcadores(siguientes)
     // `{}` explícito si no queda ninguno: así no vuelven a aparecer los campos clásicos.
     ponerAv({ cuerpo: Object.keys(nuevo).length ? nuevo : {} })
   }
@@ -295,11 +347,11 @@ export function ArticulosOpciones() {
               : 'Conecta tu blog para que la card «Artículo para tu blog» escriba y publique directo, sin copiar y pegar.'}
           </span>
         </div>
-        {config === null ? (
-          <span className="muted small">{error ? '' : 'Mirando…'}</span>
+        {config === null && !error ? (
+          <span className="muted small">Mirando…</span>
         ) : (
-          <button className={config.apiUrl ? 'boton' : 'primary'} onClick={() => setAbierto(!abierto)}>
-            {config.apiUrl ? 'Cambiar' : 'Conectar'}
+          <button className={config?.apiUrl ? 'boton' : 'primary'} onClick={() => setAbierto(!abierto)}>
+            {config?.apiUrl ? 'Cambiar' : 'Conectar'}
           </button>
         )}
       </div>
@@ -307,8 +359,8 @@ export function ArticulosOpciones() {
         <form
           className="fila-extra"
           onSubmit={(e) => {
+            // Sin envío implícito: Enter en cualquier input no guarda ni cierra; se guarda con el botón.
             e.preventDefault()
-            if (d.apiUrl.trim() && d.apiKey.trim()) guardar()
           }}
         >
           {campo('Dirección de tu blog', d.apiUrl, (v) => setD({ ...d, apiUrl: v }), { placeholder: 'https://tublog.com', type: 'url', required: true })}
@@ -399,10 +451,9 @@ export function ArticulosOpciones() {
                       ))}
                     </datalist>
                     <span className="muted small">Llena «dato» para un marcador del artículo, u «o valor» para un literal fijo — si hay valor, gana sobre el dato.</span>
-                    {Object.keys(restoCuerpo).length > 0 && (
-                      <span className="muted small">Hay {Object.keys(restoCuerpo).length} campo(s) que el formulario no muestra: se conservan en la pestaña JSON.</span>
+                    {avObj?.cuerpo !== undefined && (typeof cuerpo !== 'object' || cuerpo === null || Array.isArray(cuerpo)) && (
+                      <span className="bad small">Este cuerpo no se puede editar en el formulario: cámbialo en la pestaña JSON.</span>
                     )}
-                    {typeof cuerpo === 'string' && <span className="bad small">La plantilla guardada no es un JSON válido: edítala en la pestaña JSON.</span>}
                   </div>
                   <div className="opcion-fila" style={{ flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
                     <span className="muted small">Headers extra</span>
@@ -439,7 +490,10 @@ export function ArticulosOpciones() {
             </>
           )}
           <div className="opcion-fila">
-            <button className="primary" disabled={ocupado || !d.apiUrl.trim() || !d.apiKey.trim()}>
+            <button type="button" className="ghost" disabled={probando || ocupado || !d.apiUrl.trim() || !d.apiKey.trim()} onClick={probar}>
+              {probando ? 'Probando…' : 'Probar conexión'}
+            </button>
+            <button type="button" className="primary" disabled={ocupado || !d.apiUrl.trim() || !d.apiKey.trim()} onClick={guardar}>
               {ocupado ? 'Guardando…' : 'Guardar'}
             </button>
             {config?.apiUrl && (
@@ -450,7 +504,15 @@ export function ArticulosOpciones() {
                 onClick={() => {
                   setOcupado(true)
                   api<ArticulosConfig>('/api/articulos/config', {})
-                    .then((c) => (setConfig(c), setAbierto(false), setD({ apiUrl: '', apiKey: '', authHeader: '', endpoint: '', status: 'DRAFT', avanzado: '', cloudName: '', cloudKey: '', cloudSecret: '', folder: 'articulos' }), setExtras([]), setPestana('form'), setFilaNueva(null)))
+                    .then((c) => {
+                      setConfig(c)
+                      setD({ apiUrl: '', apiKey: '', authHeader: '', endpoint: '', status: 'DRAFT', avanzado: '', cloudName: '', cloudKey: '', cloudSecret: '', folder: 'articulos' })
+                      setExtras([])
+                      setPestana('form')
+                      setFilaNueva(null)
+                      setMarcadores({})
+                      setAbierto(false)
+                    })
                     .catch((e) => setError(e.message))
                     .finally(() => setOcupado(false))
                 }}
@@ -463,6 +525,7 @@ export function ArticulosOpciones() {
             </button>
           </div>
           {!cl && <p className="muted small">Sin Cloudinary los artículos salen sin portada alojada; con ella, la imagen se sube sola.</p>}
+          {prueba && <p className={`small ${prueba.ok ? 'ok' : 'bad'}`}>{prueba.texto}</p>}
           {error && <p className="bad small">{error}</p>}
         </form>
       )}
